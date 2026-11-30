@@ -1,5 +1,6 @@
 import multer from "multer";
 import path from "path";
+import { upload } from "../../middlewares/multer";
 import { AppError } from "../../errors/AppError";
 import { ERROR_CODES } from "../../errors/errorCodes";
 
@@ -9,8 +10,10 @@ const MIME_BY_EXTENSION: Record<string, string> = {
     ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 };
 
-const upload = multer({
-    storage: multer.memoryStorage(),
+// Reuse the application's existing disk-storage Multer configuration, which
+// is also used by the user profile upload flow.
+const pptUpload = multer({
+    storage: upload.storage,
     limits: { fileSize: MAX_PPT_SIZE, files: 1 },
     fileFilter: (_req, file, callback) => {
         const extension = path.extname(file.originalname).toLowerCase();
@@ -23,4 +26,4 @@ const upload = multer({
     },
 });
 
-export const uploadPPTFile = upload.single("ppt");
+export const uploadPPTFile = pptUpload.single("ppt");

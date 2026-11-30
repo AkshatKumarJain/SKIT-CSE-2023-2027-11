@@ -7,6 +7,7 @@ import { ERROR_CODES } from "../../errors/errorCodes";
 import type { IProjectPPTVersion, ProjectPPTDocument } from "./projectPPT.type";
 import { deletePPTFromCloudinary, uploadPPTToCloudinary } from "./projectPPT.cloudinary";
 import type { Express } from "express";
+import { readFile, unlink } from "fs/promises";
 
 type UploadInput = { applicationId?: string };
 
@@ -40,13 +41,9 @@ class ProjectPPTService {
             fail("PPT file size must be greater than 0 and at most 20 MB", 400, ERROR_CODES.VALIDATION_ERROR);
 
         // Check the file signature as well as the browser-supplied MIME type.
-        const isPptx = /\.pptx$/i.test(fileName);
-        const hasZipSignature = file.buffer.length >= 4 && file.buffer[0] === 0x50 && file.buffer[1] === 0x4b;
-        const hasOleSignature = file.buffer.length >= 8 &&
-            file.buffer.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
-        if ((isPptx && !hasZipSignature) || (!isPptx && !hasOleSignature))
-            fail("The uploaded file content does not match a PowerPoint file", 400, ERROR_CODES.VALIDATION_ERROR);
-        return { fileName, mimeType, fileSize, buffer: file.buffer };
+        if (!file.path)
+            fail("Uploaded PPT temporary file is missing", 400, ERROR_CODES.FILE_UPLOAD_FAILED);
+        return { fileName, mimeType, fileSize };
     }
 
     private latestVersion(ppt: ProjectPPTDocument) {
@@ -82,8 +79,18 @@ class ProjectPPTService {
         if (typeof applicationId !== "string" || !mongoose.isValidObjectId(applicationId))
             fail("Valid applicationId is required", 400, ERROR_CODES.VALIDATION_ERROR);
 
-        const { buffer, ...file } = this.validateUpload(uploadedFile);
-        const application = await projectApplicationModel.findById(applicationId);
+        const file = this.validateUpload(uploadedFile);
+        // Validate the actual file signature from the temporary disk file.
+        const fileBytes = await readFile(uploadedFile!.path);
+        const isPptx = /\.pptx$/i.test(file.fileName);
+        const hasZipSignature = fileBytes.length >= 4 && fileBytes[0] === 0x50 && fileBytes[1] === 0x4b;
+        const hasOleSignature = fileBytes.length >= 8 &&
+            fileBytes.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+        if ((isPptx && !hasZipSignature) || (!isPptx && !hasOleSignature)) {
+            try { await unlink(uploadedFile!.path); } catch { /* best-effort temp cleanup */ }
+            fail("The uploaded file content does not match a PowerPoint file", 400, ERROR_CODES.VALIDATION_ERROR);
+        }
+        const application = await projectApplicationModel.findById(data.applicationId);
         if (!application) fail("Project application not found", 404, ERROR_CODES.NOT_FOUND);
         if (application.studentId.toString() !== studentId)
             fail("Only the team leader who submitted the application can upload its PPT", 403, ERROR_CODES.FORBIDDEN);
@@ -97,7 +104,15 @@ class ProjectPPTService {
         if (existing && existing.status !== "REVISION_REQUIRED")
             fail("A new PPT version can be uploaded only after mentor requests a revision", 409, ERROR_CODES.VALIDATION_ERROR);
 
-        const cloudFile = await uploadPPTToCloudinary(buffer, file.fileName);
+        let cloudFile;
+        try {
+            cloudFile = await uploadPPTToCloudinary(uploadedFile!.path);
+        } finally {
+            // The shared Multer middleware stores uploads temporarily on disk.
+            try { await unlink(uploadedFile!.path); } catch (cleanupError) {
+                console.error("Failed to remove temporary PPT upload:", cleanupError);
+            }
+        }
         const versionFile = { ...file, fileUrl: cloudFile.secureUrl, cloudinaryPublicId: cloudFile.publicId };
         try {
             if (!existing) {
