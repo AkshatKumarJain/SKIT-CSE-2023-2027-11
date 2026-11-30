@@ -1,13 +1,13 @@
 import mongoose from "mongoose";
+import fs from "fs";
 import projectPPTModel from "./projectPPT.model";
 import projectApplicationModel from "../projectApplications/projectApplication.model";
 import projectModel from "../projects/project.model";
 import { AppError } from "../../errors/AppError";
 import { ERROR_CODES } from "../../errors/errorCodes";
-import type { IProjectPPTVersion, ProjectPPTDocument } from "./projectPPT.type";
-import { deletePPTFromCloudinary, uploadPPTToCloudinary } from "./projectPPT.cloudinary";
+import { IProjectPPTVersion } from "./projectPPT.type";
+import { deletePPTFromCloudinary, uploadPPTToCloudinary, getSignedPPTUrl } from "./projectPPT.cloudinary";
 import type { Express } from "express";
-import { readFile, unlink } from "fs/promises";
 
 type UploadInput = { applicationId?: string };
 
@@ -17,9 +17,9 @@ type ReviewInput = {
     rejectionReason?: string;
 };
 
-function fail(message: string, status: number, code: string): never {
+const fail = (message: string, status: number, code: string): never => {
     throw new AppError(message, status, code);
-}
+};
 
 const MAX_PPT_SIZE = 20 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = [
@@ -41,17 +41,45 @@ class ProjectPPTService {
             fail("PPT file size must be greater than 0 and at most 20 MB", 400, ERROR_CODES.VALIDATION_ERROR);
 
         // Check the file signature as well as the browser-supplied MIME type.
-        if (!file.path)
-            fail("Uploaded PPT temporary file is missing", 400, ERROR_CODES.FILE_UPLOAD_FAILED);
+        if (!file.path || !fs.existsSync(file.path))
+            fail("Uploaded PPT temporary file was not found", 400, ERROR_CODES.VALIDATION_ERROR);
+        const signature = Buffer.alloc(8);
+        const fd = fs.openSync(file.path, "r");
+        try { fs.readSync(fd, signature, 0, 8, 0); }
+        finally { fs.closeSync(fd); }
+        const isPptx = /\.pptx$/i.test(fileName);
+        const hasZipSignature = signature[0] === 0x50 && signature[1] === 0x4b;
+        const hasOleSignature = signature.equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+        if ((isPptx && !hasZipSignature) || (!isPptx && !hasOleSignature))
+            fail("The uploaded file content does not match a PowerPoint file", 400, ERROR_CODES.VALIDATION_ERROR);
         return { fileName, mimeType, fileSize };
     }
 
-    private latestVersion(ppt: ProjectPPTDocument) {
+    private latestVersion(ppt: any): any {
         const version = ppt.versions.find(
-            (item) => item.versionNumber === ppt.latestVersionNumber,
+            (item: any) => item.versionNumber === ppt.latestVersionNumber,
         );
         if (!version) fail("Latest PPT version was not found", 500, ERROR_CODES.INTERNAL_SERVER_ERROR);
         return version;
+    }
+
+    // Replace the stored (non-public) fileUrl with a signed URL on every response.
+    private sign(result: any): any {
+        if (!result) return result;
+        const isArray = Array.isArray(result);
+        const out = (isArray ? result : [result]).map((doc: any) => {
+            const obj = typeof doc.toObject === "function" ? doc.toObject() : doc;
+            obj.versions = (obj.versions || []).map((v: any) => ({
+                ...v,
+                fileUrl: getSignedPPTUrl(v.cloudinaryPublicId),
+            }));
+            return obj;
+        });
+        return isArray ? out : out[0];
+    }
+
+    private async signed(query: any) {
+        return this.sign(await this.populate(query));
     }
 
     private populate(query: any) {
@@ -75,96 +103,88 @@ class ProjectPPTService {
     async submitOrRevise(studentId: string, data: UploadInput, uploadedFile?: Express.Multer.File) {
         if (!mongoose.isValidObjectId(studentId))
             fail("Invalid authenticated user id", 401, ERROR_CODES.UNAUTHORIZED);
-        const applicationId = data?.applicationId;
-        if (typeof applicationId !== "string" || !mongoose.isValidObjectId(applicationId))
+        if (!mongoose.isValidObjectId(data.applicationId))
             fail("Valid applicationId is required", 400, ERROR_CODES.VALIDATION_ERROR);
 
-        const file = this.validateUpload(uploadedFile);
-        // Validate the actual file signature from the temporary disk file.
-        const fileBytes = await readFile(uploadedFile!.path);
-        const isPptx = /\.pptx$/i.test(file.fileName);
-        const hasZipSignature = fileBytes.length >= 4 && fileBytes[0] === 0x50 && fileBytes[1] === 0x4b;
-        const hasOleSignature = fileBytes.length >= 8 &&
-            fileBytes.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
-        if ((isPptx && !hasZipSignature) || (!isPptx && !hasOleSignature)) {
-            try { await unlink(uploadedFile!.path); } catch { /* best-effort temp cleanup */ }
-            fail("The uploaded file content does not match a PowerPoint file", 400, ERROR_CODES.VALIDATION_ERROR);
-        }
-        const application = await projectApplicationModel.findById(data.applicationId);
-        if (!application) fail("Project application not found", 404, ERROR_CODES.NOT_FOUND);
-        if (application.studentId.toString() !== studentId)
-            fail("Only the team leader who submitted the application can upload its PPT", 403, ERROR_CODES.FORBIDDEN);
-        if (application.status !== "APPROVED")
-            fail("PPT can be submitted only after final admin approval of the project proposal", 409, ERROR_CODES.VALIDATION_ERROR);
-        const { projectId, mentorId } = application;
-        if (!projectId || !mentorId)
-            fail("Approved application is missing project or mentor information", 409, ERROR_CODES.VALIDATION_ERROR);
+        if (!uploadedFile)
+            fail("PPT file is required in the 'ppt' form-data field", 400, ERROR_CODES.VALIDATION_ERROR);
 
-        const existing = await projectPPTModel.findOne({ applicationId: application._id });
-        if (existing && existing.status !== "REVISION_REQUIRED")
-            fail("A new PPT version can be uploaded only after mentor requests a revision", 409, ERROR_CODES.VALIDATION_ERROR);
+        try {
+            const file = this.validateUpload(uploadedFile);
+            const application = await projectApplicationModel.findById(data.applicationId);
+            if (!application) fail("Project application not found", 404, ERROR_CODES.NOT_FOUND);
+            if (application.studentId.toString() !== studentId)
+                fail("Only the team leader who submitted the application can upload its PPT", 403, ERROR_CODES.FORBIDDEN);
+            if (application.status !== "APPROVED")
+                fail("PPT can be submitted only after final admin approval of the project proposal", 409, ERROR_CODES.VALIDATION_ERROR);
+            if (!application.projectId || !application.mentorId)
+                fail("Approved application is missing project or mentor information", 409, ERROR_CODES.VALIDATION_ERROR);
 
-        let cloudFile;
-        try {
-            cloudFile = await uploadPPTToCloudinary(uploadedFile!.path);
-        } finally {
-            // The shared Multer middleware stores uploads temporarily on disk.
-            try { await unlink(uploadedFile!.path); } catch (cleanupError) {
-                console.error("Failed to remove temporary PPT upload:", cleanupError);
-            }
-        }
-        const versionFile = { ...file, fileUrl: cloudFile.secureUrl, cloudinaryPublicId: cloudFile.publicId };
-        try {
-            if (!existing) {
-                const version: IProjectPPTVersion = {
-                    versionNumber: 1,
+            const existing = await projectPPTModel.findOne({ applicationId: application._id });
+            if (existing && existing.status !== "REVISION_REQUIRED")
+                fail("A new PPT version can be uploaded only after mentor requests a revision", 409, ERROR_CODES.VALIDATION_ERROR);
+
+            const cloudFile = await uploadPPTToCloudinary(uploadedFile.path, file.fileName);
+            const versionFile = { ...file, fileUrl: cloudFile.secureUrl, cloudinaryPublicId: cloudFile.publicId };
+            try {
+                if (!existing) {
+                    const version: IProjectPPTVersion = {
+                        versionNumber: 1,
+                        ...versionFile,
+                        uploadedBy: new mongoose.Types.ObjectId(studentId),
+                        uploadedAt: new Date(),
+                        mentorReview: { decision: "PENDING" },
+                        coordinatorReview: { decision: "PENDING" },
+                    };
+                    const created = await projectPPTModel.create({
+                        applicationId: application._id,
+                        projectId: application.projectId,
+                        teamId: application.teamId,
+                        studentId: application.studentId,
+                        mentorId: application.mentorId,
+                        status: "PENDING_MENTOR_REVIEW",
+                        latestVersionNumber: 1,
+                        versions: [version],
+                    });
+                    return this.signed(projectPPTModel.findById(created._id));
+                }
+
+                const nextVersion = existing.latestVersionNumber + 1;
+                existing.versions.push({
+                    versionNumber: nextVersion,
                     ...versionFile,
                     uploadedBy: new mongoose.Types.ObjectId(studentId),
                     uploadedAt: new Date(),
                     mentorReview: { decision: "PENDING" },
                     coordinatorReview: { decision: "PENDING" },
-                };
-                const created = await projectPPTModel.create({
-                    applicationId: application._id,
-                    projectId,
-                    teamId: application.teamId,
-                    studentId: application.studentId,
-                    mentorId,
-                    status: "PENDING_MENTOR_REVIEW",
-                    latestVersionNumber: 1,
-                    versions: [version],
-                });
-                return this.populate(projectPPTModel.findById(created._id));
+                } as IProjectPPTVersion);
+                existing.latestVersionNumber = nextVersion;
+                existing.status = "PENDING_MENTOR_REVIEW";
+                await existing.save();
+                return this.signed(projectPPTModel.findById(existing._id));
+            } catch (error) {
+                // If MongoDB persistence fails, remove the just-uploaded orphan from Cloudinary.
+                try { await deletePPTFromCloudinary(cloudFile.publicId); } catch (cleanupError) {
+                    console.error("Failed to clean up orphaned PPT in Cloudinary:", cleanupError);
+                }
+                throw error;
             }
-
-            const nextVersion = existing.latestVersionNumber + 1;
-            existing.versions.push({
-                versionNumber: nextVersion,
-                ...versionFile,
-                uploadedBy: new mongoose.Types.ObjectId(studentId),
-                uploadedAt: new Date(),
-                mentorReview: { decision: "PENDING" },
-                coordinatorReview: { decision: "PENDING" },
-            } as IProjectPPTVersion);
-            existing.latestVersionNumber = nextVersion;
-            existing.status = "PENDING_MENTOR_REVIEW";
-            await existing.save();
-            return this.populate(projectPPTModel.findById(existing._id));
-        } catch (error) {
-            // If MongoDB persistence fails, remove the just-uploaded orphan from Cloudinary.
-            try { await deletePPTFromCloudinary(cloudFile.publicId); } catch (cleanupError) {
-                console.error("Failed to clean up orphaned PPT in Cloudinary:", cleanupError);
+        } finally {
+            // The shared Cloudinary helper normally removes the local file itself;
+            // this is a final safety net for validation/database errors.
+            if (uploadedFile.path && fs.existsSync(uploadedFile.path)) {
+                try { fs.unlinkSync(uploadedFile.path); }
+                catch (cleanupError) { console.error("Failed to remove temporary PPT file:", cleanupError); }
             }
-            throw error;
         }
     }
 
     async getMyPPTs(studentId: string) {
-        return this.populate(projectPPTModel.find({ studentId }).sort({ updatedAt: -1 }));
+        return this.signed(projectPPTModel.find({ studentId }).sort({ updatedAt: -1 }));
     }
 
     async getMentorQueue(mentorId: string) {
-        return this.populate(
+        return this.signed(
             projectPPTModel.find({
                 mentorId,
                 status: "PENDING_MENTOR_REVIEW",
@@ -173,14 +193,14 @@ class ProjectPPTService {
     }
 
     async getCoordinatorQueue() {
-        return this.populate(
+        return this.signed(
             projectPPTModel.find({ status: "PENDING_COORDINATOR_REVIEW" }).sort({ updatedAt: 1 }),
         );
     }
 
     async getAdminApprovedPPTs() {
         // Admin can only see the final approved version, not the revision history.
-        const records: any[] = await this.populate(
+        const records: any[] = await this.signed(
             projectPPTModel.find({ status: "APPROVED" }).sort({ updatedAt: -1 }),
         );
         return records.map((record) => {
@@ -195,7 +215,7 @@ class ProjectPPTService {
     async getById(pptId: string, userId: string, role?: string) {
         if (!mongoose.isValidObjectId(pptId))
             fail("Invalid PPT id", 400, ERROR_CODES.VALIDATION_ERROR);
-        const ppt = await this.populate(projectPPTModel.findById(pptId));
+        const ppt: any = await this.signed(projectPPTModel.findById(pptId));
         if (!ppt) fail("PPT submission not found", 404, ERROR_CODES.NOT_FOUND);
 
         const record: any = ppt;
@@ -229,7 +249,7 @@ class ProjectPPTService {
         if (ppt.status !== "PENDING_MENTOR_REVIEW")
             fail("PPT is not awaiting mentor review", 409, ERROR_CODES.VALIDATION_ERROR);
 
-        const version = this.latestVersion(ppt);
+        const version: any = this.latestVersion(ppt);
         const comment = (input.rejectionReason || input.comment || "").trim();
         if (!approved && !comment)
             fail("Mentor must provide remarks when requesting a revision", 400, ERROR_CODES.VALIDATION_ERROR);
@@ -242,7 +262,7 @@ class ProjectPPTService {
         };
         ppt.status = approved ? "PENDING_COORDINATOR_REVIEW" : "REVISION_REQUIRED";
         await ppt.save();
-        return this.populate(projectPPTModel.findById(ppt._id));
+        return this.signed(projectPPTModel.findById(ppt._id));
     }
 
     async coordinatorReview(pptId: string, coordinatorId: string, input: ReviewInput) {
@@ -252,14 +272,15 @@ class ProjectPPTService {
             fail("approved must be true or false", 400, ERROR_CODES.VALIDATION_ERROR);
 
         const session = await mongoose.startSession();
+        let result: any;
         try {
-            const reviewedId = await session.withTransaction(async () => {
+            await session.withTransaction(async () => {
                 const ppt = await projectPPTModel.findById(pptId).session(session);
                 if (!ppt) fail("PPT submission not found", 404, ERROR_CODES.NOT_FOUND);
                 if (ppt.status !== "PENDING_COORDINATOR_REVIEW")
                     fail("PPT is not awaiting coordinator review", 409, ERROR_CODES.VALIDATION_ERROR);
 
-                const version = this.latestVersion(ppt);
+                const version: any = this.latestVersion(ppt);
                 if (version.mentorReview?.decision !== "APPROVED")
                     fail("The latest PPT version must be approved by the mentor first", 409, ERROR_CODES.VALIDATION_ERROR);
 
@@ -309,12 +330,12 @@ class ProjectPPTService {
                     ppt.status = "REJECTED_BY_COORDINATOR";
                 }
                 await ppt.save({ session });
-                return ppt._id;
+                result = ppt._id;
             });
-            return this.populate(projectPPTModel.findById(reviewedId));
         } finally {
             await session.endSession();
         }
+        return this.signed(projectPPTModel.findById(result));
     }
 }
 

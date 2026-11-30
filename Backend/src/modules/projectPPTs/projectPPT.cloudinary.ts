@@ -1,41 +1,43 @@
-import { v2 as cloudinary } from "cloudinary";
-import "../../config/cloudinary"; 
 import path from "path";
 import { randomUUID } from "crypto";
+import { uploadOnCloudinary, deleteFromCloudinary, getSignedCloudinaryUrl } from "../../config/cloudinary";
 
 export interface CloudinaryPPTUpload {
     secureUrl: string;
     publicId: string;
 }
 
-export const uploadPPTToCloudinary = async (localFilePath: string): Promise<CloudinaryPPTUpload> => {
-    const extension = path.extname(localFilePath).toLowerCase();
-    const baseName = path.basename(localFilePath, extension)
+export const uploadPPTToCloudinary = async (
+    localFilePath: string,
+    originalName: string,
+): Promise<CloudinaryPPTUpload> => {
+    const extension = path.extname(originalName).toLowerCase();
+    const safeBase = path
+        .basename(originalName, extension)
         .replace(/[^a-zA-Z0-9_-]/g, "-")
+        .replace(/-+/g, "-")
         .slice(0, 60) || "presentation";
-    const publicId = `project-ppts/${Date.now()}-${randomUUID()}-${baseName}${extension}`;
 
-    const result = await cloudinary.uploader.upload(localFilePath, {
-        resource_type: "raw",
-        public_id: publicId,
-        overwrite: false,
-        use_filename: false,
+    // Cloudinary raw assets should retain the original file extension in public_id.
+    const publicId = `${Date.now()}-${randomUUID()}-${safeBase}${extension}`;
+    const result = await uploadOnCloudinary(localFilePath, {
+        resourceType: "raw",
+        folder: "project-ppts",
+        publicId,
+        type: "authenticated", // not publicly readable; served via signed URLs
     });
 
     if (!result?.secure_url || !result?.public_id) {
-        throw new Error("Cloudinary did not return a valid PPT upload result");
+        throw new Error("Cloudinary PPT upload failed. Check CLOUD_NAME, API_KEY and API_SECRET.");
     }
 
     return { secureUrl: result.secure_url, publicId: result.public_id };
 };
 
 export const deletePPTFromCloudinary = async (publicId: string): Promise<void> => {
-    if (!publicId) return;
-    const result = await cloudinary.uploader.destroy(publicId, {
-        resource_type: "raw",
-        invalidate: true,
-    });
-    if (result?.result !== "ok" && result?.result !== "not found") {
-        throw new Error(`Cloudinary PPT deletion failed: ${result?.result ?? "unknown result"}`);
-    }
+    await deleteFromCloudinary(publicId, "raw", "authenticated");
 };
+
+/** Signed, time-independent URL for a stored PPT (the raw secure_url is not accessible). */
+export const getSignedPPTUrl = (publicId: string): string =>
+    getSignedCloudinaryUrl(publicId, "raw", "authenticated");
