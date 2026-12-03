@@ -11,7 +11,7 @@ import { API_BASE_URL, API_REQUEST_HEADERS } from "./apiConfig";
 export const ENDPOINTS = {
   projects: "/api/projects",
   selections: "/api/project-selection",
-  applications: "/api/applications",
+  applications: "/api/project-applications",
   studentProfile: "/api/student/me",
   teacherProfile: "/api/teacher/me",
 };
@@ -50,10 +50,13 @@ export async function apiFetch(path, options = {}, isRetry = false) {
     response = await fetch(`${API_BASE_URL}${path}`, {
       credentials: "include",
       ...options,
-      headers: {
+            headers: {
         ...(options.body instanceof FormData
           ? {}
           : { "Content-Type": "application/json" }),
+
+        // Bypass the ngrok browser warning page.
+        "ngrok-skip-browser-warning": "true",
 
         ...API_REQUEST_HEADERS,
 
