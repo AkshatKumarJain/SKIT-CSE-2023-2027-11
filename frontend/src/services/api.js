@@ -14,7 +14,7 @@ const BASE_URL =
 export const ENDPOINTS = {
   projects: "/api/projects",
   selections: "/api/project-selection",
-  applications: "/api/applications",
+  applications: "/api/project-applications",
   studentProfile: "/api/student/me",
   teacherProfile: "/api/teacher/me",
 };
