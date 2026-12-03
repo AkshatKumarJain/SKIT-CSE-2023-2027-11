@@ -11,7 +11,7 @@ import { API_BASE_URL, API_REQUEST_HEADERS } from "./apiConfig";
 export const ENDPOINTS = {
   projects: "/api/projects",
   selections: "/api/project-selection",
-  applications: "/api/applications",
+  applications: "/api/project-applications",
   studentProfile: "/api/student/me",
   teacherProfile: "/api/teacher/me",
 };
