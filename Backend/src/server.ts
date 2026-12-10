@@ -1,3 +1,7 @@
+import dns from "node:dns";
+
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
+dns.setDefaultResultOrder("ipv4first");
 import express from "express";
 import "dotenv/config";
 import cors from "cors";
@@ -12,6 +16,8 @@ import projectApplicationRoute from "./modules/projectApplications/projectApplic
 import projectSelectionRoute from "./modules/projectSelections/projectSelection.route";
 import facultyProjectRoute from "./modules/facultyProjects/facultyProject.route";
 import projectPPTRoute from "./modules/projectPPTs/projectPPT.route";
+import pptSubmissionConfigRoute from "./modules/projectPPTs/pptSubmissionConfig.route";
+
 
 import notificationRouter from "./modules/notifications/notification.route"
 
@@ -51,6 +57,7 @@ app.use("/api/project-applications/", projectApplicationRoute);
 app.use("/api/project-selection/", projectSelectionRoute);
 app.use("/api/faculty-projects/", facultyProjectRoute);
 app.use("/api/project-ppts/", projectPPTRoute);
+app.use("/api/ppt-submission-config/", pptSubmissionConfigRoute);
 
 app.use("/api/student/", studentRouter);
 app.use("/api/teacher/", teacherRouter);

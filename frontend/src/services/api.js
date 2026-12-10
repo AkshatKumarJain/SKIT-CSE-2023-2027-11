@@ -1,9 +1,4 @@
 
-// Shared HTTP layer for every service that talks to the real backend.
-//
-// Backend responses look like { success: true, data, message? }.
-// apiFetch unwraps `data` for callers and throws ApiError on non-2xx responses.
-
 import { refreshAccessToken, clearAuthData } from "./authService";
 import { API_BASE_URL, API_REQUEST_HEADERS } from "./apiConfig";
 

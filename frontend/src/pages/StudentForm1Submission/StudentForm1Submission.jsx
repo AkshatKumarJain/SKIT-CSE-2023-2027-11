@@ -1,12 +1,10 @@
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import "./StudentForm1Submission.css";
 
-// TEMPORARY MOCK DATA - Replace with backend API responses later.
+// TEMPORARY MOCK DATA - Replace with backend data later.
 const MOCK_FORM_CONFIG = {
   isSubmissionEnabled: true,
-  templateName: null,
-  templateUrl: null,
   deadline: null,
 };
 
@@ -16,15 +14,71 @@ const MOCK_STUDENT_DATA = {
   projectTitle: "Smart Campus Management System",
   teamId: "TEAM-001",
   leaderName: "Aditya Virmani",
+
+  // Replace these mock members with the actual team members from the API.
+  members: [
+    {
+      id: 1,
+      name: "Aditya Virmani",
+      mobileNo: "9876543210",
+    },
+    {
+      id: 2,
+      name: "Team Member 2",
+      mobileNo: "9876543211",
+    },
+    {
+      id: 3,
+      name: "Team Member 3",
+      mobileNo: "9876543212",
+    },
+    {
+      id: 4,
+      name: "Team Member 4",
+      mobileNo: "9876543213",
+    },
+  ],
 };
 
+const createTechnologyRow = () => ({
+  id: crypto.randomUUID(),
+  technologyName: "",
+  category: "",
+  type: "",
+  purpose: "",
+});
+
+const createSprintRow = () => ({
+  id: crypto.randomUUID(),
+  sprintName: "",
+  userStory: "",
+});
+
+const createMemberRow = (member) => ({
+  ...member,
+  expertiseArea: "",
+  projectRole: "",
+});
+
 function StudentForm1Submission() {
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [submittedFile, setSubmittedFile] = useState(null);
+  const [technologies, setTechnologies] = useState([
+    createTechnologyRow(),
+  ]);
+
+  const [sprints, setSprints] = useState([
+    createSprintRow(),
+  ]);
+
+  const [members, setMembers] = useState(
+    MOCK_STUDENT_DATA.members.map(createMemberRow)
+  );
+
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submittedAt, setSubmittedAt] = useState("");
 
-  const fileInputRef = useRef(null);
+  const isTeamLeader = MOCK_STUDENT_DATA.isTeamLeader;
 
   const canAccessForm =
     MOCK_FORM_CONFIG.isSubmissionEnabled &&
@@ -32,111 +86,140 @@ function StudentForm1Submission() {
 
   if (!canAccessForm) return null;
 
-  const formatFileSize = (bytes) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-  };
+  const isReadOnly = !isTeamLeader || isSubmitted;
 
-  const validateFile = (file) => {
-    if (!file) return false;
-
-    const isPdf =
-      file.name.toLowerCase().endsWith(".pdf") &&
-      (file.type === "application/pdf" || file.type === "");
-
-    if (!isPdf) {
-      setError("Please select a valid PDF file (.pdf).");
-      return false;
-    }
-
+  const handleTechnologyChange = (id, field, value) => {
+    setTechnologies((previous) =>
+      previous.map((row) =>
+        row.id === id ? { ...row, [field]: value } : row
+      )
+    );
     setError("");
-    setSuccessMessage("");
-    setSelectedFile(file);
-    return true;
   };
 
-  const handleFileChange = (event) => {
-    const file = event.target.files?.[0];
-    if (file) validateFile(file);
-  };
-
-  const handleRemoveFile = () => {
-    setSelectedFile(null);
+  const handleSprintChange = (id, field, value) => {
+    setSprints((previous) =>
+      previous.map((row) =>
+        row.id === id ? { ...row, [field]: value } : row
+      )
+    );
     setError("");
+  };
 
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
+  const handleMemberChange = (id, field, value) => {
+    setMembers((previous) =>
+      previous.map((member) =>
+        member.id === id
+          ? { ...member, [field]: value }
+          : member
+      )
+    );
+    setError("");
+  };
+
+  const addTechnologyRow = () => {
+    setTechnologies((previous) => [
+      ...previous,
+      createTechnologyRow(),
+    ]);
+  };
+
+  const removeTechnologyRow = (id) => {
+    setTechnologies((previous) =>
+      previous.filter((row) => row.id !== id)
+    );
+  };
+
+  const addSprintRow = () => {
+    setSprints((previous) => [
+      ...previous,
+      createSprintRow(),
+    ]);
+  };
+
+  const removeSprintRow = (id) => {
+    setSprints((previous) =>
+      previous.filter((row) => row.id !== id)
+    );
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    setError("");
+    setSuccessMessage("");
 
-    if (!selectedFile) {
-      setError("Please select your completed Form 1 PDF first.");
-      return;
-    }
-
-    if (!MOCK_STUDENT_DATA.isTeamLeader) {
+    if (!isTeamLeader) {
       setError("Only the team leader can submit Form 1.");
       return;
     }
 
-    setSubmittedFile({
-      name: selectedFile.name,
-      size: selectedFile.size,
-      file: selectedFile,
-      submittedAt: new Date().toLocaleString(),
-    });
+    const validTechnologies = technologies.every(
+      (row) =>
+        row.technologyName.trim() &&
+        row.category &&
+        row.type &&
+        row.purpose.trim()
+    );
 
-    setSelectedFile(null);
-    setError("");
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+    if (!technologies.length || !validTechnologies) {
+      setError(
+        "Please complete all Technology Stack fields before submitting."
+      );
+      return;
     }
 
-    setSuccessMessage(
-      "Demo submission completed locally. The file has not been uploaded to the server."
+    const validSprints = sprints.every(
+      (row) =>
+        row.sprintName.trim() &&
+        row.userStory.trim()
     );
-  };
 
-  const handleDownloadSubmittedFile = () => {
-    if (!submittedFile?.file) return;
+    if (!sprints.length || !validSprints) {
+      setError(
+        "Please complete the Sprint Name and Proposed User Story for every sprint."
+      );
+      return;
+    }
 
-    const fileUrl = URL.createObjectURL(submittedFile.file);
-    const link = document.createElement("a");
+    const validMembers = members.every(
+      (member) =>
+        member.expertiseArea.trim() &&
+        member.projectRole.trim()
+    );
 
-    link.href = fileUrl;
-    link.download = submittedFile.name;
+    if (!members.length || !validMembers) {
+      setError(
+        "Please fill in the Expertise Area and Role in Project for every team member."
+      );
+      return;
+    }
 
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    setIsSubmitted(true);
+    setSubmittedAt(new Date().toLocaleString());
 
-    URL.revokeObjectURL(fileUrl);
+    setSuccessMessage(
+      "Form 1 has been submitted successfully in demo mode. The information is currently stored only in this browser."
+    );
   };
 
   return (
     <section className="student-form1-page">
-
       {/* Page Header */}
       <div className="form1-page-header">
         <div>
           <h1>Form 1 Submission</h1>
           <p>
-            Download the prescribed Form 1 document, complete it
-            and submit the PDF on behalf of your team.
+            Complete the project technology details, proposed sprints
+            and team member information.
           </p>
         </div>
 
         <span
           className={`form1-status-badge ${
-            submittedFile ? "form1-submitted" : "form1-pending"
+            isSubmitted ? "form1-submitted" : "form1-pending"
           }`}
         >
-          {submittedFile ? "Submitted" : "Not Submitted"}
+          {isSubmitted ? "Submitted" : "Not Submitted"}
         </span>
       </div>
 
@@ -168,211 +251,419 @@ function StudentForm1Submission() {
         </div>
       </div>
 
-      {/* Form 1 Template */}
-      <div className="form1-card">
-        <div className="form1-card-heading">
-          <div className="form1-heading-icon">02</div>
+      {!isTeamLeader && (
+        <div className="form1-member-notice">
+          <span className="form1-info-icon">i</span>
           <div>
-            <h2>Form 1 Format</h2>
-            <p>Download the official Form 1 provided by the administrator</p>
+            <strong>View Only Access</strong>
+            <p>
+              Only your team leader can fill in and submit Form 1.
+              You can view the information entered by your team leader.
+            </p>
           </div>
         </div>
+      )}
 
-        <div className="form1-template-content">
-          <div className="form1-file-icon">
-            <span>PDF</span>
+      {/* Main Form */}
+      <form onSubmit={handleSubmit}>
+        {/* Technology Stack */}
+        <div className="form1-card">
+          <div className="form1-card-heading">
+            <div className="form1-heading-icon">02</div>
+            <div>
+              <h2>Technology Stack</h2>
+              <p>
+                Mention the tools and technologies proposed for your project.
+              </p>
+            </div>
           </div>
 
-          <div className="form1-file-info">
-            <strong>
-              {MOCK_FORM_CONFIG.templateName || "Official Form 1 Template"}
-            </strong>
+          <div className="form1-table-wrapper">
+            <table className="form1-table">
+              <thead>
+                <tr>
+                  <th className="form1-sno-column">S.No.</th>
+                  <th>Name of Tool / Technology</th>
+                  <th>Frontend / Backend</th>
+                  <th>Software / Hardware</th>
+                  <th>Purpose of Use</th>
+                  {isTeamLeader && !isSubmitted && (
+                    <th className="form1-action-column">Action</th>
+                  )}
+                </tr>
+              </thead>
 
-            <span>
-              {MOCK_FORM_CONFIG.templateUrl
-                ? "Admin-provided Form 1 document"
-                : "Template will be available after admin uploads it"}
-            </span>
+              <tbody>
+                {technologies.map((row, index) => (
+                  <tr key={row.id}>
+                    <td className="form1-sno-cell">{index + 1}</td>
+
+                    <td>
+                      <input
+                        type="text"
+                        placeholder="e.g. React"
+                        value={row.technologyName}
+                        onChange={(event) =>
+                          handleTechnologyChange(
+                            row.id,
+                            "technologyName",
+                            event.target.value
+                          )
+                        }
+                        disabled={isReadOnly}
+                        required
+                      />
+                    </td>
+
+                    <td>
+                      <select
+                        value={row.category}
+                        onChange={(event) =>
+                          handleTechnologyChange(
+                            row.id,
+                            "category",
+                            event.target.value
+                          )
+                        }
+                        disabled={isReadOnly}
+                        required
+                      >
+                        <option value="">Select</option>
+                        <option value="Frontend">Frontend</option>
+                        <option value="Backend">Backend</option>
+                        <option value="Both">Both</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </td>
+
+                    <td>
+                      <select
+                        value={row.type}
+                        onChange={(event) =>
+                          handleTechnologyChange(
+                            row.id,
+                            "type",
+                            event.target.value
+                          )
+                        }
+                        disabled={isReadOnly}
+                        required
+                      >
+                        <option value="">Select</option>
+                        <option value="Software">Software</option>
+                        <option value="Hardware">Hardware</option>
+                      </select>
+                    </td>
+
+                    <td>
+                      <textarea
+                        placeholder="Explain its purpose"
+                        value={row.purpose}
+                        onChange={(event) =>
+                          handleTechnologyChange(
+                            row.id,
+                            "purpose",
+                            event.target.value
+                          )
+                        }
+                        disabled={isReadOnly}
+                        rows={2}
+                        required
+                      />
+                    </td>
+
+                    {isTeamLeader && !isSubmitted && (
+                      <td className="form1-action-cell">
+                        <button
+                          type="button"
+                          className="form1-delete-row"
+                          onClick={() => removeTechnologyRow(row.id)}
+                          disabled={technologies.length === 1}
+                          title="Remove row"
+                        >
+                          ×
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
-          {MOCK_FORM_CONFIG.templateUrl ? (
-            <a
-              href={MOCK_FORM_CONFIG.templateUrl}
-              className="form1-download-button"
-              download
-            >
-              ↓ Download
-            </a>
-          ) : (
+          {isTeamLeader && !isSubmitted && (
             <button
               type="button"
-              className="form1-download-button form1-button-disabled"
-              disabled
-              title="Admin has not uploaded the template yet"
+              className="form1-add-row-button"
+              onClick={addTechnologyRow}
             >
-              ↓ Download
+              <span>+</span> Add Technology
             </button>
           )}
         </div>
 
-        <div className="form1-info-message">
-          <span className="form1-info-icon">i</span>
-          <p>
-            Download the official Form 1, fill in all required details,
-            obtain the necessary signatures and save the completed
-            document as a PDF before uploading.
-          </p>
-        </div>
-      </div>
+        {/* Proposed Project Sprints */}
+        <div className="form1-card">
+          <div className="form1-card-heading">
+            <div className="form1-heading-icon">03</div>
+            <div>
+              <h2>Proposed Project Sprints</h2>
+              <p>
+                Define the proposed development sprints and their user stories.
+              </p>
+            </div>
+          </div>
 
-      {/* Form 1 Submission */}
-      <div className="form1-card">
-        <div className="form1-card-heading">
-          <div className="form1-heading-icon">03</div>
-          <div>
-            <h2>Submit Form 1</h2>
-            <p>Upload the completed Form 1 on behalf of your team</p>
+          <div className="form1-table-wrapper">
+            <table className="form1-table form1-sprint-table">
+              <thead>
+                <tr>
+                  <th className="form1-sno-column">S.No.</th>
+                  <th>Sprint Name</th>
+                  <th>Proposed User Story for Each Sprint</th>
+                  {isTeamLeader && !isSubmitted && (
+                    <th className="form1-action-column">Action</th>
+                  )}
+                </tr>
+              </thead>
+
+              <tbody>
+                {sprints.map((row, index) => (
+                  <tr key={row.id}>
+                    <td className="form1-sno-cell">{index + 1}</td>
+
+                    <td>
+                      <input
+                        type="text"
+                        placeholder={`e.g. Sprint ${index + 1}`}
+                        value={row.sprintName}
+                        onChange={(event) =>
+                          handleSprintChange(
+                            row.id,
+                            "sprintName",
+                            event.target.value
+                          )
+                        }
+                        disabled={isReadOnly}
+                        required
+                      />
+                    </td>
+
+                    <td>
+                      <textarea
+                        placeholder="Describe the proposed user story and functionality"
+                        value={row.userStory}
+                        onChange={(event) =>
+                          handleSprintChange(
+                            row.id,
+                            "userStory",
+                            event.target.value
+                          )
+                        }
+                        disabled={isReadOnly}
+                        rows={3}
+                        required
+                      />
+                    </td>
+
+                    {isTeamLeader && !isSubmitted && (
+                      <td className="form1-action-cell">
+                        <button
+                          type="button"
+                          className="form1-delete-row"
+                          onClick={() => removeSprintRow(row.id)}
+                          disabled={sprints.length === 1}
+                          title="Remove sprint"
+                        >
+                          ×
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {isTeamLeader && !isSubmitted && (
+            <button
+              type="button"
+              className="form1-add-row-button"
+              onClick={addSprintRow}
+            >
+              <span>+</span> Add Sprint
+            </button>
+          )}
+        </div>
+
+        {/* Team Member Details */}
+        <div className="form1-card">
+          <div className="form1-card-heading">
+            <div className="form1-heading-icon">04</div>
+            <div>
+              <h2>Team Member Details</h2>
+              <p>
+                Member names and mobile numbers are prefilled.
+                Complete the expertise and project role details.
+              </p>
+            </div>
+          </div>
+
+          <div className="form1-table-wrapper">
+            <table className="form1-table form1-member-table">
+              <thead>
+                <tr>
+                  <th className="form1-sno-column">S.No.</th>
+                  <th>Student Name</th>
+                  <th>Mobile Number</th>
+                  <th>Expertise Area</th>
+                  <th>Role in Project</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {members.map((member, index) => (
+                  <tr key={member.id}>
+                    <td className="form1-sno-cell">{index + 1}</td>
+
+                    <td>
+                      <div className="form1-prefilled-value">
+                        {member.name}
+                      </div>
+                    </td>
+
+                    <td>
+                      <div className="form1-prefilled-value">
+                        {member.mobileNo}
+                      </div>
+                    </td>
+
+                    <td>
+                      <input
+                        type="text"
+                        placeholder="e.g. Frontend Development"
+                        value={member.expertiseArea}
+                        onChange={(event) =>
+                          handleMemberChange(
+                            member.id,
+                            "expertiseArea",
+                            event.target.value
+                          )
+                        }
+                        disabled={isReadOnly}
+                        required
+                      />
+                    </td>
+
+                    <td>
+                      <input
+                        type="text"
+                        placeholder="e.g. Frontend Developer"
+                        value={member.projectRole}
+                        onChange={(event) =>
+                          handleMemberChange(
+                            member.id,
+                            "projectRole",
+                            event.target.value
+                          )
+                        }
+                        disabled={isReadOnly}
+                        required
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="form1-info-message">
+            <span className="form1-info-icon">i</span>
+            <p>
+              The team leader must complete the expertise area and
+              role in the project for every team member.
+            </p>
           </div>
         </div>
 
-        <div className="form1-deadline">
-          <div className="form1-deadline-icon">◷</div>
-          <div>
-            <strong>Submission Deadline</strong>
-            <span>
-              {MOCK_FORM_CONFIG.deadline || "To be announced by admin"}
-            </span>
+        {/* Submission */}
+        <div className="form1-card form1-final-card">
+          <div className="form1-final-heading">
+            <div>
+              <h2>Submit Form 1</h2>
+              <p>
+                Review all three tables before submitting your project details.
+              </p>
+            </div>
           </div>
-        </div>
 
-        {submittedFile ? (
-          <div className="form1-submission-result">
-            <div className="form1-result-header">
-              <div className="form1-success-icon">✓</div>
+          <div className="form1-deadline">
+            <div className="form1-deadline-icon">◷</div>
+            <div>
+              <strong>Submission Deadline</strong>
+              <span>
+                {MOCK_FORM_CONFIG.deadline || "To be announced by admin"}
+              </span>
+            </div>
+          </div>
+
+          {isSubmitted ? (
+            <div className="form1-submission-result">
+              <div className="form1-result-header">
+                <div className="form1-success-icon">✓</div>
+                <div>
+                  <h3>Form 1 Submitted</h3>
+                  <p>
+                    Your Form 1 information has been submitted in demo mode.
+                  </p>
+                </div>
+              </div>
+
+              <div className="form1-submission-date">
+                <strong>Submission Date:</strong>
+                <span>{submittedAt}</span>
+              </div>
+
+              <div className="form1-success-message">
+                {successMessage}
+              </div>
+            </div>
+          ) : isTeamLeader ? (
+            <>
+              {error && (
+                <div className="form1-error-message">
+                  {error}
+                </div>
+              )}
+
+              <div className="form1-submit-actions">
+                <button
+                  type="submit"
+                  className="form1-submit-button"
+                >
+                  Submit Form 1
+                </button>
+              </div>
+
+              <p className="form1-demo-note">
+                Demo mode: Form 1 details are currently stored only in
+                React state. They will not be saved on the server.
+              </p>
+            </>
+          ) : (
+            <div className="form1-member-notice">
+              <span className="form1-info-icon">i</span>
               <div>
-                <h3>Form 1 Submitted</h3>
+                <strong>Waiting for Team Leader</strong>
                 <p>
-                  Your team's Form 1 has been recorded in this demo.
+                  Only the team leader can submit Form 1. You can view
+                  the details entered by your team leader.
                 </p>
               </div>
             </div>
-
-            <div className="form1-uploaded-file">
-              <div className="form1-file-icon">
-                <span>PDF</span>
-              </div>
-
-              <div className="form1-file-info">
-                <strong>{submittedFile.name}</strong>
-                <span>{formatFileSize(submittedFile.size)}</span>
-              </div>
-
-              <button
-                type="button"
-                className="form1-download-button"
-                onClick={handleDownloadSubmittedFile}
-              >
-                ↓ Download
-              </button>
-            </div>
-
-            <div className="form1-submission-date">
-              <strong>Submission Date:</strong>
-              <span>{submittedFile.submittedAt}</span>
-            </div>
-
-            <div className="form1-success-message">
-              {successMessage}
-            </div>
-          </div>
-        ) : MOCK_STUDENT_DATA.isTeamLeader ? (
-          <form onSubmit={handleSubmit}>
-            <div className="form1-upload-permission">
-              <span>✓</span>
-              You are the team leader. You can submit Form 1 on behalf
-              of your team.
-            </div>
-
-            <div
-              className="form1-upload-area"
-              onClick={() => fileInputRef.current?.click()}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault();
-                const file = event.dataTransfer.files?.[0];
-                if (file) validateFile(file);
-              }}
-            >
-              <div className="form1-upload-icon">↑</div>
-              <h3>Upload Your Completed Form 1</h3>
-              <p>
-                Drag and drop your PDF here or <strong>browse files</strong>
-              </p>
-              <span className="form1-file-restriction">
-                Accepted format: PDF only (.pdf)
-              </span>
-
-              <input
-                type="file"
-                ref={fileInputRef}
-                accept=".pdf,application/pdf"
-                onChange={handleFileChange}
-                hidden
-              />
-            </div>
-
-            {selectedFile && (
-              <div className="form1-selected-file">
-                <div className="form1-file-icon">
-                  <span>PDF</span>
-                </div>
-
-                <div className="form1-file-info">
-                  <strong>{selectedFile.name}</strong>
-                  <span>{formatFileSize(selectedFile.size)}</span>
-                </div>
-
-                <button
-                  type="button"
-                  className="form1-remove-button"
-                  onClick={handleRemoveFile}
-                  aria-label="Remove selected file"
-                >
-                  ×
-                </button>
-              </div>
-            )}
-
-            {error && <div className="form1-error-message">{error}</div>}
-
-            <div className="form1-submit-actions">
-              <button
-                type="submit"
-                className="form1-submit-button"
-                disabled={!selectedFile}
-              >
-                Submit Form 1
-              </button>
-            </div>
-
-            <p className="form1-demo-note">
-              Demo mode: Submission is stored only in the current browser
-              session. Actual server upload will be implemented later.
-            </p>
-          </form>
-        ) : (
-          <div className="form1-member-notice">
-            <div className="form1-info-icon">i</div>
-            <div>
-              <strong>Waiting for Team Leader</strong>
-              <p>
-                Only your team leader can upload Form 1. You can view
-                the submission status here.
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      </form>
     </section>
   );
 }
