@@ -36,6 +36,7 @@ import TeamSelection from "./pages/TeamSelection/TeamSelection";
 import AdminProjectBank from "./pages/Adminprojectbank/Adminprojectbank";
 import AdminAddProject from "./pages/Adminaddproject/Adminaddproject";
 import AdminUploadProjects from "./pages/Adminuploadprojects/Adminuploadprojects";
+import AdminAllocationControl from "./pages/Adminallocationcontrol/Adminallocationcontrol";
 
 import "./pages/Projectselection/Projectselection.css";
 
@@ -216,6 +217,20 @@ function AppContent() {
           <Route
             path="upload"
             element={<AdminUploadProjects />}
+          />
+        </Route>
+
+        <Route
+          path="/admin/allocation-control"
+          element={
+            <ProtectedRoute allowedRole="admin">
+              <DashboardLayout role="admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route
+            index
+            element={<AdminAllocationControl />}
           />
         </Route>
 

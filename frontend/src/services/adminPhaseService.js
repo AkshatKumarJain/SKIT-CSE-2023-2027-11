@@ -1,6 +1,5 @@
-import { apiFetch } from './api'
 
-const API_PREFIX = ''
+import { apiFetch, ENDPOINTS } from "./api";
 
 function mapPhase(raw) {
   return {
@@ -9,25 +8,25 @@ function mapPhase(raw) {
     startDate: raw.startDate,
     endDate: raw.endDate,
     isActive: raw.isActive
-  }
+  };
 }
 
 export function getSelectionPhases() {
-  return apiFetch(`${API_PREFIX}/project-selection`).then((list) =>
+  return apiFetch(ENDPOINTS.selections).then((list) =>
     (list || []).map(mapPhase)
-  )
+  );
 }
 
 export function createSelectionPhase(payload) {
-  return apiFetch(`${API_PREFIX}/project-selection`, {
-    method: 'POST',
+  return apiFetch(ENDPOINTS.selections, {
+    method: "POST",
     body: JSON.stringify(payload)
-  }).then(mapPhase)
+  }).then(mapPhase);
 }
 
 export function updateSelectionPhase(phaseId, payload) {
-  return apiFetch(`${API_PREFIX}/project-selection/${phaseId}`, {
-    method: 'PATCH',
+  return apiFetch(`${ENDPOINTS.selections}/${phaseId}`, {
+    method: "PATCH",
     body: JSON.stringify(payload)
-  }).then(mapPhase)
+  }).then(mapPhase);
 }
