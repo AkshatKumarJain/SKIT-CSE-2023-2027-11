@@ -1,15 +1,12 @@
 
 import { refreshAccessToken, clearAuthData } from "./authService";
-
-const BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  "https://congested-coherent-calculate.ngrok-free.dev";
+import { API_BASE_URL, API_REQUEST_HEADERS } from "./apiConfig";
 
 // Route prefixes each backend module is mounted on.
 export const ENDPOINTS = {
   projects: "/api/projects",
   selections: "/api/project-selection",
-  applications: "/api/applications",
+  applications: "/api/project-applications",
   studentProfile: "/api/student/me",
   teacherProfile: "/api/teacher/me",
 };
@@ -45,16 +42,18 @@ export async function apiFetch(path, options = {}, isRetry = false) {
   let response;
 
   try {
-    response = await fetch(`${BASE_URL}${path}`, {
+    response = await fetch(`${API_BASE_URL}${path}`, {
       credentials: "include",
       ...options,
-      headers: {
+            headers: {
         ...(options.body instanceof FormData
           ? {}
           : { "Content-Type": "application/json" }),
 
         // Bypass the ngrok browser warning page.
         "ngrok-skip-browser-warning": "true",
+
+        ...API_REQUEST_HEADERS,
 
         ...(accessToken
           ? { Authorization: `Bearer ${accessToken}` }
@@ -115,7 +114,7 @@ export async function apiFetch(path, options = {}, isRetry = false) {
       ? raw.trim().slice(0, 200)
       : null;
 
-    const where = `${method} ${BASE_URL}${path}`;
+    const where = `${method} ${API_BASE_URL}${path}`;
 
     const hint =
       response.status >= 500 && !raw
