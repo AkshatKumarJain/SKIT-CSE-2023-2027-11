@@ -8,6 +8,7 @@ import { redisClient } from "../../config/redis";
 import { sendEmail } from "../../config/nodemailer";
 import { uploadOnCloudinary } from "../../config/cloudinary";
 import Student from "../students/student.model";
+import { requireSection } from "../students/student.section";
 import Teacher from "../teachers/teacher.model";
 const PASSWORD_RESET_TTL_SECONDS = 5 * 60;
 // Earlier reset records used the wrong expiry unit. Only accept newly issued links.
@@ -110,8 +111,11 @@ class UserService {
             if (!rollNumber || (semesterNumber !== 7 && semesterNumber !== 8)) {
                 throw new AppError("Roll number and semester are required.", 403, ERROR_CODES.VALIDATION_ERROR);
             }
+            const section = requireSection(data.section);
             const user = await this.createAccount({ name, email, password, role, department });
-            return Student.create({ userId: user._id, rollNumber, semester: semesterNumber, isTeamLeader: isTeamLeader ?? false });
+            return Student.create({
+                userId: user._id, rollNumber, semester: semesterNumber, section, isTeamLeader: isTeamLeader ?? false,
+            });
         }
 
         if (!designation) {

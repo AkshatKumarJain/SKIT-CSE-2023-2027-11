@@ -25,6 +25,12 @@ Send `POST http://localhost:8000/api/user/register` with **Body → raw → JSON
 
 Save the backend's `ADMIN_SETUP_CODE` as the Postman variable `adminSetupCode`. The API returns `201 Created`. You can include an optional 10-digit `phoneNo`. To sign in, send the same email and password to `POST /api/user/login`. Use the returned `token.accessToken` as the Bearer Token for `GET /api/user/admin/me`.
 
+## Student sections
+
+Include a `section` string such as `"A"` in the Postman request to `POST /api/user/register` when `role` is `"student"`. Students who already have an account can enter their section once under **Profile → Section**, or send `PATCH /api/student/me/section` with their own Bearer token and JSON body `{"section":"A"}`.
+
+Section codes are case-insensitive. Team Selection lists available students in the same department and section. Creating a team or accepting an invitation requires a section.
+
 ## Deploy to Render
 
 Use [render.yaml](render.yaml) to create an API web service and a frontend static site, or apply these settings to your existing services.

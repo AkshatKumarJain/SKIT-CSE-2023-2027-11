@@ -8,6 +8,7 @@ import { logoutUser, clearAuthData } from "../../services/authService";
 import { changePassword } from "../../services/changePasswordService";
 import {
     getMyProfile,
+    setMySection,
     updateMyProfile,
 } from "../../services/profileService";
 
@@ -72,6 +73,8 @@ function Profile({ onProfileUpdate }) {
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [sectionError, setSectionError] = useState("");
+    const [savingSection, setSavingSection] = useState(false);
 
     // Profile picture states
     const [imagePreview, setImagePreview] = useState(null);
@@ -124,6 +127,23 @@ function Profile({ onProfileUpdate }) {
     const getInitial = () => {
         return profile?.name?.trim().charAt(0).toUpperCase() || "U";
     };
+
+    async function handleSetSection(event) {
+        event.preventDefault();
+        const section = new FormData(event.currentTarget).get("section");
+        setSectionError("");
+        setSavingSection(true);
+
+        try {
+            const updated = await setMySection(section);
+            setProfile((current) => ({ ...current, section: updated.section }));
+            onProfileUpdate?.({ ...profile, section: updated.section });
+        } catch (error) {
+            setSectionError(error.message || "Could not save your section.");
+        } finally {
+            setSavingSection(false);
+        }
+    }
 
     // Open image cropper after selecting an image.
     const handleImageChange = (e) => {
@@ -476,6 +496,24 @@ function Profile({ onProfileUpdate }) {
                             <div className="profile-field">
                                 <label>Semester</label>
                                 <p>{profile.semester ? `Semester ${profile.semester}` : "—"}</p>
+                            </div>
+                            <div className="profile-field">
+                                {profile.section ? (
+                                    <>
+                                        <label>Section</label>
+                                        <p>{profile.section}</p>
+                                    </>
+                                ) : (
+                                    <form className="section-form" onSubmit={handleSetSection}>
+                                        <label htmlFor="student-section">Section</label>
+                                        <input id="student-section" name="section" placeholder="e.g. A" required disabled={savingSection} aria-describedby="section-hint" />
+                                        <small id="section-hint">Enter your class section. You can set it once.</small>
+                                        {sectionError && <p className="section-error" role="alert">{sectionError}</p>}
+                                        <button type="submit" disabled={savingSection}>
+                                            {savingSection ? "Saving…" : "Save Section"}
+                                        </button>
+                                    </form>
+                                )}
                             </div>
                             <div className="profile-field">
                                 <label>Profile</label>

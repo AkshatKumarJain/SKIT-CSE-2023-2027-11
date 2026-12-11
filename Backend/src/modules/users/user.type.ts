@@ -25,6 +25,7 @@ export interface createUserDTO{
     phoneNo: string;
     department: string;
     semester?: 7 | 8;
+    section?: string;
     rollNumber?: string;
     isTeamLeader?: boolean;
     designation?: string;
