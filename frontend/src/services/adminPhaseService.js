@@ -24,9 +24,12 @@ export function createSelectionPhase(payload) {
   }).then(mapPhase);
 }
 
-export function updateSelectionPhase(phaseId, payload) {
+export function updateSelectionPhase(phaseId, payload, confirmShorten = false) {
   return apiFetch(`${ENDPOINTS.selections}/${phaseId}`, {
     method: "PATCH",
-    body: JSON.stringify(payload)
+    body: JSON.stringify({
+      ...payload,
+      ...(confirmShorten ? { confirmShorten: true } : {})
+    })
   }).then(mapPhase);
 }

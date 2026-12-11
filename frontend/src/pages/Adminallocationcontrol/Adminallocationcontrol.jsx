@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import {
   getSelectionPhases,
@@ -102,6 +103,7 @@ function resolveDialogDates(dialog) {
   const startUnchanged =
     dialog.originalStart &&
     dialog.start === toLocalInput(dialog.originalStart)
+
   const endUnchanged =
     dialog.originalEnd && dialog.end === toLocalInput(dialog.originalEnd)
 
@@ -260,6 +262,7 @@ function AdminAllocationControl() {
   function loadWindows() {
     setLoading(true)
     setLoadError('')
+
     fetchWindows()
       .catch((error) => {
         setLoadError(error.message || 'Could not load the stage schedule')
@@ -307,6 +310,7 @@ function AdminAllocationControl() {
   function setQuickDuration(days) {
     const { start } = resolveDialogDates(dialog)
     const base = Number.isNaN(start.getTime()) ? new Date() : start
+
     setDialog({
       ...dialog,
       end: toLocalInput(addDays(base, days)),
@@ -347,6 +351,7 @@ function AdminAllocationControl() {
 
     if (clash) {
       const clashMeta = PHASES.find((item) => item.phase === clash.phase)
+
       setDialogError(
         `${clashMeta.title} is already set from ${formatDateTime(
           clash.startDate
@@ -357,19 +362,41 @@ function AdminAllocationControl() {
       return
     }
 
+    const existingWindow = windows.find(
+      (item) => item.id === dialog.windowId
+    )
+
+    const confirmShorten =
+      Boolean(existingWindow?.isActive) &&
+      getWindowState(existingWindow, new Date()).status === 'OPEN' &&
+      end.getTime() < new Date(existingWindow.endDate).getTime()
+
+    if (
+      confirmShorten &&
+      !window.confirm(
+        `You are shortening the ${dialog.title} selection window. Students will lose access earlier than originally scheduled. Do you want to continue?`
+      )
+    ) {
+      return
+    }
+
+    const dates = {
+      startDate: start.toISOString(),
+      endDate: end.toISOString()
+    }
+
     setBusy(true)
 
     try {
-      const dates = {
-        startDate: start.toISOString(),
-        endDate: end.toISOString()
-      }
-
       if (dialog.windowId) {
-        await updateSelectionPhase(dialog.windowId, {
-          ...dates,
-          isActive: true
-        })
+        await updateSelectionPhase(
+          dialog.windowId,
+          {
+            ...dates,
+            isActive: true
+          },
+          confirmShorten
+        )
       } else {
         await createSelectionPhase({
           phase: dialog.phase,
@@ -387,27 +414,35 @@ function AdminAllocationControl() {
     }
   }
 
-  async function runConfirm() {
-    setBusy(true)
-    setConfirmError('')
+  
+async function runConfirm() {
+  setBusy(true)
+  setConfirmError('')
 
-    try {
-      if (confirm.action === 'close') {
-        await updateSelectionPhase(confirm.windowId, {
+  try {
+    if (confirm.action === 'close') {
+      await updateSelectionPhase(
+        confirm.windowId,
+        {
           endDate: new Date().toISOString()
-        })
-      } else {
-        await updateSelectionPhase(confirm.windowId, { isActive: false })
-      }
-
-      await fetchWindows()
-      setConfirm(null)
-    } catch (error) {
-      setConfirmError(error.message || 'Could not update this stage')
-    } finally {
-      setBusy(false)
+        },
+        true
+      )
+    } else {
+      await updateSelectionPhase(confirm.windowId, {
+        isActive: false
+      })
     }
+
+    await fetchWindows()
+    setConfirm(null)
+  } catch (error) {
+    setConfirmError(error.message || 'Could not update this stage')
+  } finally {
+    setBusy(false)
   }
+}
+
 
   function closeDialog() {
     if (!busy) setDialog(null)
@@ -425,7 +460,6 @@ function AdminAllocationControl() {
         <div className="page-header">
           <h1 className="page-heading">Allocation Control</h1>
         </div>
-
         <div className="loading-state">Loading stage schedule...</div>
       </div>
     )
@@ -507,7 +541,6 @@ function AdminAllocationControl() {
 
                 <div>
                   <div className="alloc-title">{meta.title}</div>
-
                   <div className="alloc-desc">{meta.description}</div>
                 </div>
               </div>
@@ -519,7 +552,6 @@ function AdminAllocationControl() {
               {rows.map(([label, value]) => (
                 <div className="alloc-meta" key={label}>
                   <div className="alloc-meta-label">{label}</div>
-
                   <div className="alloc-meta-value">{value}</div>
                 </div>
               ))}
@@ -658,7 +690,11 @@ function AdminAllocationControl() {
                   className="field-input"
                   value={dialog.end}
                   onChange={(event) =>
-                    setDialog({ ...dialog, end: event.target.value })
+                    setDialog({
+                      ...dialog,
+                      end: event.target.value,
+                      originalEnd: null
+                    })
                   }
                   required
                 />
@@ -680,7 +716,9 @@ function AdminAllocationControl() {
               ))}
             </div>
 
-            {dialogError ? <div className="form-error">{dialogError}</div> : null}
+            {dialogError ? (
+              <div className="form-error">{dialogError}</div>
+            ) : null}
 
             <div className="modal-actions">
               <button
@@ -692,7 +730,11 @@ function AdminAllocationControl() {
                 Cancel
               </button>
 
-              <button type="submit" className="btn btn-primary" disabled={busy}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={busy}
+              >
                 {busy
                   ? 'Saving...'
                   : dialog.mode === 'edit'
@@ -706,7 +748,10 @@ function AdminAllocationControl() {
 
       {confirm ? (
         <div className="modal-overlay" onClick={closeConfirm}>
-          <div className="modal" onClick={(event) => event.stopPropagation()}>
+          <div
+            className="modal"
+            onClick={(event) => event.stopPropagation()}
+          >
             <h2 className="modal-title">
               {confirm.action === 'close'
                 ? `Close ${confirm.title} now?`
@@ -719,7 +764,9 @@ function AdminAllocationControl() {
                 : 'The stage will stay locked and will not open on its scheduled date.'}
             </p>
 
-            {confirmError ? <div className="form-error">{confirmError}</div> : null}
+            {confirmError ? (
+              <div className="form-error">{confirmError}</div>
+            ) : null}
 
             <div className="modal-actions">
               <button
