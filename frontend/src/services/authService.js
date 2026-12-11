@@ -4,6 +4,21 @@ import { API_BASE_URL, API_REQUEST_HEADERS } from "./apiConfig";
 // Share one refresh request across api.js, logout, and other callers.
 let refreshPromise = null;
 
+export async function registerAdmin(values) {
+  const response = await fetch(`${API_BASE_URL}/api/user/register-admin`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...API_REQUEST_HEADERS },
+    body: JSON.stringify(values),
+  });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok || !data?.data) {
+    throw new Error(data?.message || "Unable to register the admin account.");
+  }
+
+  return data.data;
+}
+
 export async function loginUser(email, password) {
   const response = await fetch(`${API_BASE_URL}/api/user/login`, {
     method: "POST",
@@ -38,7 +53,7 @@ export async function loginUser(email, password) {
   localStorage.setItem("refreshToken", refreshToken);
 
   try {
-    const payload = JSON.parse(atob(accessToken.split(".")[1]));
+    const payload = JSON.parse(atob(accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
     const role = payload.role;
 
     if (!role) {

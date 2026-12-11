@@ -454,47 +454,46 @@ function Profile({ onProfileUpdate }) {
                         <p>{profile.email}</p>
                     </div>
 
-                    <div className="profile-field">
-                        <label>Roll Number</label>
-                        <p>{profile.rollNumber || "—"}</p>
-                    </div>
+                    {profile.rollNumber !== undefined && (
+                        <div className="profile-field">
+                            <label>Roll Number</label>
+                            <p>{profile.rollNumber || "—"}</p>
+                        </div>
+                    )}
 
                     <div className="profile-field">
                         <label>Department</label>
                         <p>{profile.department || "—"}</p>
                     </div>
 
-                    <div className="profile-field">
-                        <label>
-                            {profile.rollNumber !== undefined
-                                ? "Semester"
-                                : "Designation"}
-                        </label>
-
-                        <p>
-                            {profile.rollNumber !== undefined
-                                ? profile.semester
-                                    ? `Semester ${profile.semester}`
-                                    : "—"
-                                : profile.designation || "—"}
-                        </p>
-                    </div>
-
-                    <div className="profile-field">
-                        <label>
-                            {profile.rollNumber !== undefined
-                                ? "Profile"
-                                : "Specialization"}
-                        </label>
-
-                        <p>
-                            {profile.rollNumber !== undefined
-                                ? "Student"
-                                : profile.specialization?.length
-                                    ? profile.specialization.join(", ")
-                                    : "—"}
-                        </p>
-                    </div>
+                    {profile.role === "admin" ? (
+                        <div className="profile-field">
+                            <label>Role</label>
+                            <p>Administrator</p>
+                        </div>
+                    ) : profile.rollNumber !== undefined ? (
+                        <>
+                            <div className="profile-field">
+                                <label>Semester</label>
+                                <p>{profile.semester ? `Semester ${profile.semester}` : "—"}</p>
+                            </div>
+                            <div className="profile-field">
+                                <label>Profile</label>
+                                <p>Student</p>
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <div className="profile-field">
+                                <label>Designation</label>
+                                <p>{profile.designation || "—"}</p>
+                            </div>
+                            <div className="profile-field">
+                                <label>Specialization</label>
+                                <p>{profile.specialization?.join(", ") || "—"}</p>
+                            </div>
+                        </>
+                    )}
 
                     <div className="profile-field">
                         <label>Mobile Number</label>
@@ -609,12 +608,12 @@ function Profile({ onProfileUpdate }) {
                                     }
                                     placeholder="Enter new password"
                                     minLength={8}
+                                    maxLength={15}
                                     required
                                     disabled={isChangingPassword}
                                 />
                                 <small>
-                                    Use at least 8 characters. Any additional
-                                    password rules are enforced by the backend.
+                                    Use 8 to 15 characters.
                                 </small>
                             </div>
 
@@ -632,6 +631,7 @@ function Profile({ onProfileUpdate }) {
                                     }
                                     placeholder="Re-enter new password"
                                     minLength={8}
+                                    maxLength={15}
                                     required
                                     disabled={isChangingPassword}
                                 />

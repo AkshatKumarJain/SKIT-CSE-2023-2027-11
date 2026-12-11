@@ -25,7 +25,7 @@ function Sidebar({ role }) {
       "Dashboard",
       "Project Allocation",
       "Project Bank",
-      "Analytics",
+      "Profile",
     ],
   };
 
@@ -46,6 +46,9 @@ function Sidebar({ role }) {
 
     admin: {
       Dashboard: "/admin/dashboard",
+      "Project Allocation": "/admin/allocation-control",
+      "Project Bank": "/admin/project-bank",
+      Profile: "/profile",
     },
   };
 

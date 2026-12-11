@@ -9,6 +9,7 @@ export const ENDPOINTS = {
   applications: "/api/project-applications",
   studentProfile: "/api/student/me",
   teacherProfile: "/api/teacher/me",
+  adminProfile: "/api/user/admin/me",
 };
 
 export class ApiError extends Error {
@@ -93,7 +94,7 @@ export async function apiFetch(path, options = {}, isRetry = false) {
 
   // Read as text first so non-JSON error bodies can still be reported.
   const raw = await response.text().catch(() => "");
-  let body = null;
+  let body;
 
   try {
     body = raw ? JSON.parse(raw) : null;

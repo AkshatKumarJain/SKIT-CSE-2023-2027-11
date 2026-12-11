@@ -1,17 +1,12 @@
-import express from "express";
-import { IUser } from "./user.type";
+import type { createUserDTO, IUpdateProfile, IUser } from "./user.type";
 import userModel from "./user.model";
 import { AppError } from "../../errors/AppError";
-import { errorHandler } from "../../middlewares/errorHandler";
 import { ERROR_CODES } from "../../errors/errorCodes";
 import { loadAuth } from "../../config/auth";
-import { access } from "node:fs";
 import crypto from "node:crypto";
 import { redisClient } from "../../config/redis";
 import { sendEmail } from "../../config/nodemailer";
-import { IUpdateProfile } from "./user.type";
 import { uploadOnCloudinary } from "../../config/cloudinary";
-import bcrypt from "bcrypt"
 import Student from "../students/student.model";
 import Teacher from "../teachers/teacher.model";
 const PASSWORD_RESET_TTL_SECONDS = 5 * 60;
@@ -29,70 +24,111 @@ function invalidResetToken() {
     return new AppError("Invalid or expired reset link. Request a new link.", 400, ERROR_CODES.INVALID_TOKEN);
 }
 
+function publicProfile(user: IUser) {
+    const { _id, name, email, phoneNo, department, profilePhotoUrl, role } = user;
+    return { _id, name, email, phoneNo, department, profilePhotoUrl, role };
+}
+
+function setupCodeMatches(value: string, configuredCode: string) {
+    const hash = (code: string) => crypto.createHash("sha256").update(code).digest();
+    return crypto.timingSafeEqual(hash(value), hash(configuredCode));
+}
+
+function emailAlreadyRegistered() {
+    return new AppError("User Email already exists.", 409, ERROR_CODES.USER_ALREADY_EXISTS);
+}
+
 class UserService {
 
-    async createUser(data: any) {
+    private async createAccount(data: Pick<IUser, "name" | "email" | "password" | "role" | "department"> & Partial<Pick<IUser, "phoneNo">>) {
+        const email = data.email.trim().toLowerCase();
+        if (await userModel.exists({ email })) throw emailAlreadyRegistered();
+
+        try {
+            return await userModel.create({ ...data, email });
+        } catch (error) {
+            if (error && typeof error === "object" && "code" in error && error.code === 11000) {
+                throw emailAlreadyRegistered();
+            }
+            throw error;
+        }
+    }
+
+    async registerAdmin(body: Record<string, unknown>) {
+        const configuredCode = process.env.ADMIN_SETUP_CODE?.trim();
+        if (!configuredCode) {
+            throw new AppError("Admin registration is disabled.", 403, ERROR_CODES.FORBIDDEN);
+        }
+
+        const { name, email, password, department, phoneNo, setupCode } = body;
+        if (typeof setupCode !== "string" || !setupCodeMatches(setupCode.trim(), configuredCode)) {
+            throw new AppError("Invalid admin setup code.", 403, ERROR_CODES.FORBIDDEN);
+        }
+        if (typeof name !== "string" || !name.trim() || typeof department !== "string" || !department.trim()) {
+            throw new AppError("Name and department are required.", 400, ERROR_CODES.VALIDATION_ERROR);
+        }
+        if (typeof email !== "string" || !/^[^\s@]+@skit\.ac\.in$/i.test(email.trim())) {
+            throw new AppError("Please use your SKIT college email.", 400, ERROR_CODES.VALIDATION_ERROR);
+        }
+        if (typeof password !== "string" || password.length < 8 || password.length > 15) {
+            throw new AppError("Password must contain 8 to 15 characters.", 400, ERROR_CODES.VALIDATION_ERROR);
+        }
+        if (phoneNo !== undefined && (typeof phoneNo !== "string" || !/^\d{10}$/.test(phoneNo))) {
+            throw new AppError("Enter a valid 10-digit mobile number.", 400, ERROR_CODES.VALIDATION_ERROR);
+        }
+
+        const admin = await this.createAccount({
+            name: name.trim(), email, password, department: department.trim(), phoneNo: phoneNo ?? "", role: "admin",
+        });
+        return publicProfile(admin);
+    }
+
+    async getAdminProfile(userId: string) {
+        const admin = await userModel.findOne({ _id: userId, role: "admin" });
+        if (!admin) throw new AppError("Admin account not found.", 404, ERROR_CODES.USER_NOT_FOUND);
+        return publicProfile(admin);
+    }
+
+    async getAdminOverview() {
+        const [studentCount, mentorCount] = await Promise.all([
+            Student.countDocuments(),
+            Teacher.countDocuments({ isMentor: true }),
+        ]);
+        return { studentCount, mentorCount };
+    }
+
+    async createUser(data: createUserDTO) {
         const { name, email, password, role, department, semester, rollNumber, isTeamLeader, designation, specialization, skills, isMentor, isLabFaculty } = data;
-
-        // check if user already exists or not
-        const findUser = await userModel.findOne({ email: email });
-        if (findUser) {
-            throw new AppError("User Email already exists.", 403, ERROR_CODES.USER_ALREADY_EXISTS);
+        if (role === "admin") {
+            throw new AppError("Use admin registration with a setup code.", 403, ERROR_CODES.FORBIDDEN);
+        }
+        if (role !== "student" && role !== "teacher") {
+            throw new AppError("Choose a valid user role.", 400, ERROR_CODES.VALIDATION_ERROR);
+        }
+        if (role === "student") {
+            const semesterNumber = Number(semester);
+            if (!rollNumber || (semesterNumber !== 7 && semesterNumber !== 8)) {
+                throw new AppError("Roll number and semester are required.", 403, ERROR_CODES.VALIDATION_ERROR);
+            }
+            const user = await this.createAccount({ name, email, password, role, department });
+            return Student.create({ userId: user._id, rollNumber, semester: semesterNumber, isTeamLeader: isTeamLeader ?? false });
         }
 
-        const createdUser = await userModel.create({
-            name: data.name,
-            email: data.email,
-            password: data.password,
-            role: data.role ? data.role: undefined,
-            department: data.department,
-            // semester: data.semester ? data.semester: undefined
-        } as IUser);
-        if (!createdUser) {
-            throw new AppError("Cannot create User", 500, ERROR_CODES.INTERNAL_SERVER_ERROR);
+        if (!designation) {
+            throw new AppError("Designation is required", 403, ERROR_CODES.VALIDATION_ERROR);
         }
-        await createdUser.save();
-
-        if(createdUser.role==='student')
-        {
-            if(!semester || !rollNumber)
-            {
-                throw new AppError("All fields are required", 403, "")
-            }
-            const createdStudentProfile = await Student.create({userId: createdUser._id, rollNumber, semester, isTeamLeader: isTeamLeader ?? false});
-            // createdStudentProfile.semester = semester;
-
-            if(!createdStudentProfile)
-            {
-                throw new AppError("Could not create student profile.", 500, ERROR_CODES.INTERNAL_SERVER_ERROR);
-            }
-            await createdStudentProfile.save();
-            console.log("student profile created");
-            return createdStudentProfile;
-        }
-
-        else if(createdUser.role==='teacher')
-        {
-            if(!designation)
-            {
-                throw new AppError("Designation is required", 403, ERROR_CODES.VALIDATION_ERROR);
-            }
-            const createdTeacherProfile = await Teacher.create({userId: createdUser._id, designation, specialization: specialization ?? [], skills: skills ?? [], isMentor: isMentor ?? false, isLabFaculty: isLabFaculty ?? false})
-            if(!createdTeacherProfile)
-            {
-                throw new AppError("Could not create teacher profile.", 500, ERROR_CODES.INTERNAL_SERVER_ERROR);
-            }
-            await createdTeacherProfile.save();
-            console.log("teacher profile created");
-            return createdTeacherProfile;
-        }
-
-        // this.sendMail(email, username);
-
-        return createdUser;
+        const user = await this.createAccount({ name, email, password, role, department });
+        return Teacher.create({
+            userId: user._id,
+            designation,
+            specialization: specialization ?? [],
+            skills: skills ?? [],
+            isMentor: isMentor ?? false,
+            isLabFaculty: isLabFaculty ?? false,
+        });
     }
     async login(email: string, password: string) {
-        const findUser = await userModel.findOne({email: email});
+        const findUser = await userModel.findOne({ email: email.trim().toLowerCase() });
         if(!findUser)
         {
             throw new AppError("User with this email doesn't exist", 404, ERROR_CODES.USER_NOT_FOUND);
@@ -111,14 +147,10 @@ class UserService {
         return {accessToken, refreshToken};
     }
 
-    async logout(userId: string) {
-        const { revokeAll } = await loadAuth();
-        const isRevoked = await revokeAll(userId.toString());
-        if(!isRevoked)
-        {
-            throw new AppError("Something went wrong", 500, "");
-        }
-        return isRevoked;
+    async logout(userId: string, accessToken?: string) {
+        const { blacklistToken, revokeAll } = await loadAuth();
+        await revokeAll(userId);
+        if (accessToken) await blacklistToken(accessToken);
     }
 
     async refresh(refreshToken: string){
@@ -195,6 +227,10 @@ class UserService {
             throw invalidResetToken();
         }
 
+        if (newPassword.length < 6 || newPassword.length > 15) {
+            throw new AppError("Password must contain 6 to 15 characters.", 400, ERROR_CODES.VALIDATION_ERROR);
+        }
+
         if (await user.comparePassword(newPassword)) {
             throw new AppError("New password must be different from the current password.", 422, ERROR_CODES.INVALID_CREDENTIALS);
         }
@@ -213,19 +249,15 @@ class UserService {
     }
 
     async updateUserProfile({userId, phoneNo, file}: IUpdateProfile) {
-        const updatedData: any = {};
+        const updatedData: Partial<Pick<IUser, "phoneNo" | "profilePhotoUrl" | "profilePhotoPublicId">> = {};
         if(phoneNo) updatedData.phoneNo = phoneNo;
         
         if(file)
         {
             const image = await this.uploadImage(file);
-            console.log("CLOUDINARY URL RECEIVED ", image.url);
             updatedData.profilePhotoUrl = image.url;
             updatedData.profilePhotoPublicId = image.publicId;
         }
-
-        console.log("updated object ", updatedData);
-
 
         const updatedUserProfile = await userModel.findByIdAndUpdate(userId, 
             {$set: updatedData},
@@ -236,7 +268,7 @@ class UserService {
         {
             throw new AppError("User not found", 400, ERROR_CODES.USER_NOT_FOUND);
         }
-        return updatedUserProfile;
+        return publicProfile(updatedUserProfile);
     }    
 
     async uploadImage(file: Express.Multer.File) {
@@ -258,50 +290,41 @@ class UserService {
         }
     }
 
-    async changePassword(userId: string, currentPassword: string, newPassword: string, confirmPassword: string): Promise<void> {
-    if (!currentPassword || !newPassword || !confirmPassword) {
-        throw new AppError("All fields are required", 400, ERROR_CODES.INVALID_CREDENTIALS);
+    async changePassword(
+        userId: string,
+        currentPassword: string,
+        newPassword: string,
+        confirmPassword: string,
+        accessToken?: string,
+    ): Promise<void> {
+        if ([currentPassword, newPassword, confirmPassword].some((value) => typeof value !== "string" || !value)) {
+            throw new AppError("All fields are required", 400, ERROR_CODES.INVALID_CREDENTIALS);
+        }
+
+        if (newPassword !== confirmPassword) {
+            throw new AppError("New password and confirm password do not match", 400, ERROR_CODES.INVALID_CREDENTIALS);
+        }
+
+        if (newPassword.length < 6 || newPassword.length > 15) {
+            throw new AppError("Password must contain 6 to 15 characters.", 400, ERROR_CODES.VALIDATION_ERROR);
+        }
+
+        const user = await userModel.findById(userId).select("+password");
+        if (!user) {
+            throw new AppError("User not found", 404, ERROR_CODES.INVALID_CREDENTIALS);
+        }
+
+        if (!(await user.comparePassword(currentPassword))) {
+            throw new AppError("Current password is incorrect", 401, ERROR_CODES.INVALID_CREDENTIALS);
+        }
+        if (await user.comparePassword(newPassword)) {
+            throw new AppError("New password must be different from the current password", 400, ERROR_CODES.INVALID_CREDENTIALS);
+        }
+
+        user.password = newPassword;
+        await user.save();
+        await this.logout(userId, accessToken);
     }
-
-    if (newPassword !== confirmPassword) {
-        throw new AppError("New password and confirm password do not match", 400, ERROR_CODES.INVALID_CREDENTIALS);
-    }
-
-    // if (newPassword.length < 8) {
-    //     throw new AppError("Password must be at least 8 characters long", 400, ERROR_CODES.INVALID_CREDENTIALS);
-    // }
-
-    const user = await userModel.findById(userId).select("+password");
-
-    if (!user) {
-        throw new AppError("User not found", 404, ERROR_CODES.INVALID_CREDENTIALS);
-    }
-
-    const isPasswordValid = await bcrypt.compare(
-        currentPassword,
-        user.password
-    );
-
-    if (!isPasswordValid) {
-        throw new AppError("Current password is incorrect", 401, ERROR_CODES.INVALID_CREDENTIALS);
-    }
-
-    const isSamePassword = await bcrypt.compare(
-        newPassword,
-        user.password
-    );
-
-    if (isSamePassword) {
-        throw new AppError("New password must be different from the current password", 400, ERROR_CODES.INVALID_CREDENTIALS);
-    }
-
-    // user.password = await bcrypt.hash(newPassword, 12);
-    user.password = newPassword;
-    await user.save();
-
-    // Invalidate refresh-token sessions after changing the password.
-    await this.logout(userId);
-}
 }
 
 export = new UserService();
