@@ -21,6 +21,7 @@ export interface createUserDTO{
     email: string;
     password: string;
     role?: "student" | "teacher" | "admin";
+    setupCode?: string;
     phoneNo: string;
     department: string;
     semester?: 7 | 8;

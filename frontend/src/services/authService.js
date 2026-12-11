@@ -5,10 +5,10 @@ import { API_BASE_URL, API_REQUEST_HEADERS } from "./apiConfig";
 let refreshPromise = null;
 
 export async function registerAdmin(values) {
-  const response = await fetch(`${API_BASE_URL}/api/user/register-admin`, {
+  const response = await fetch(`${API_BASE_URL}/api/user/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...API_REQUEST_HEADERS },
-    body: JSON.stringify(values),
+    body: JSON.stringify({ ...values, role: "admin" }),
   });
   const data = await response.json().catch(() => null);
 

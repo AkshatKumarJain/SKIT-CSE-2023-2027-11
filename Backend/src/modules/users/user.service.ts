@@ -100,7 +100,7 @@ class UserService {
     async createUser(data: createUserDTO) {
         const { name, email, password, role, department, semester, rollNumber, isTeamLeader, designation, specialization, skills, isMentor, isLabFaculty } = data;
         if (role === "admin") {
-            throw new AppError("Use admin registration with a setup code.", 403, ERROR_CODES.FORBIDDEN);
+            return this.registerAdmin({ ...data });
         }
         if (role !== "student" && role !== "teacher") {
             throw new AppError("Choose a valid user role.", 400, ERROR_CODES.VALIDATION_ERROR);

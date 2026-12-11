@@ -20,7 +20,8 @@ afterEach(() => {
     }
 });
 
-test("rejects admin creation through public registration", async () => {
+test("rejects an admin registration without a setup code", async () => {
+    process.env.ADMIN_SETUP_CODE = setupCode;
     const create = jest.spyOn(userModel, "create");
     await expect(userService.createUser({ ...details, role: "admin" })).rejects.toMatchObject({ statusCode: 403 });
     expect(create).not.toHaveBeenCalled();
@@ -36,7 +37,7 @@ test("keeps admin registration closed when no setup code is configured", async (
 test("rejects a wrong admin setup code before creating an account", async () => {
     process.env.ADMIN_SETUP_CODE = setupCode;
     const create = jest.spyOn(userModel, "create");
-    await expect(userService.registerAdmin({ ...details, setupCode: "wrong" })).rejects.toMatchObject({ statusCode: 403 });
+    await expect(userService.createUser({ ...details, role: "admin", setupCode: "wrong" })).rejects.toMatchObject({ statusCode: 403 });
     expect(create).not.toHaveBeenCalled();
 });
 
@@ -46,7 +47,7 @@ test("uses the admin role and returns a profile without credential fields", asyn
     const admin = new userModel({ ...details, name: "Admin User", role: "admin", department: "CSE" });
     const create = jest.spyOn(userModel, "create").mockResolvedValue(admin as never);
 
-    const profile = await userService.registerAdmin({ ...details, setupCode, role: "student" });
+    const profile = await userService.createUser({ ...details, role: "admin", setupCode });
 
     expect(create).toHaveBeenCalledWith({
         name: "Admin User",

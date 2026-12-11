@@ -8,7 +8,22 @@
 4. Sign in and open **Profile** from the admin sidebar or account menu. Use it to change your mobile number, profile picture, or password.
 5. Remove `ADMIN_SETUP_CODE` from the backend environment and restart or redeploy to close registration. Accounts you created can still sign in.
 
-The admin registration API is `POST /api/user/register-admin` and accepts `name`, `email`, `department`, `password`, `setupCode`, and optional `phoneNo`. Signed-in admins can load their profile at `GET /api/user/admin/me`.
+### Register with Postman
+
+Send `POST http://localhost:8000/api/user/register` with **Body → raw → JSON**. Use the same endpoint as teacher registration and set `role` to `admin`. Replace the email, password, and setup code with your own values.
+
+```json
+{
+  "name": "Portal Admin",
+  "email": "yourname@skit.ac.in",
+  "password": "AdminPass123!",
+  "role": "admin",
+  "department": "CSE",
+  "setupCode": "{{adminSetupCode}}"
+}
+```
+
+Save the backend's `ADMIN_SETUP_CODE` as the Postman variable `adminSetupCode`. The API returns `201 Created`. You can include an optional 10-digit `phoneNo`. To sign in, send the same email and password to `POST /api/user/login`. Use the returned `token.accessToken` as the Bearer Token for `GET /api/user/admin/me`.
 
 ## Deploy to Render
 
