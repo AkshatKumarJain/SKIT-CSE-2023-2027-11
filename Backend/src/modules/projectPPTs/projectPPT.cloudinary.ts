@@ -10,6 +10,7 @@ export interface CloudinaryPPTUpload {
 export const uploadPPTToCloudinary = async (
     localFilePath: string,
     originalName: string,
+    folder: string = "project-ppts",
 ): Promise<CloudinaryPPTUpload> => {
     const extension = path.extname(originalName).toLowerCase();
     const safeBase = path
@@ -22,7 +23,7 @@ export const uploadPPTToCloudinary = async (
     const publicId = `${Date.now()}-${randomUUID()}-${safeBase}${extension}`;
     const result = await uploadOnCloudinary(localFilePath, {
         resourceType: "raw",
-        folder: "project-ppts",
+        folder,
         publicId,
         type: "authenticated", // not publicly readable; served via signed URLs
     });

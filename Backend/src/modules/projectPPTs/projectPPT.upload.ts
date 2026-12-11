@@ -1,10 +1,13 @@
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import type { Request, Response, NextFunction, RequestHandler } from "express";
 import { AppError } from "../../errors/AppError";
 import { ERROR_CODES } from "../../errors/errorCodes";
+import { PPT_HARD_MAX_FILE_SIZE_MB } from "./pptSubmissionConfig.type";
 
-const MAX_PPT_SIZE = 20 * 1024 * 1024;
+// Hard ceiling only. The admin-configured limit (maxFileSizeMB) is enforced in the service.
+const MAX_PPT_SIZE = PPT_HARD_MAX_FILE_SIZE_MB * 1024 * 1024;
 const UPLOAD_DIR = path.join(process.cwd(), "public", "project-ppts-temp");
 const MIME_BY_EXTENSION: Record<string, string> = {
     ".ppt": "application/vnd.ms-powerpoint",
@@ -35,4 +38,20 @@ const upload = multer({
     },
 });
 
-export const uploadPPTFile = upload.single("ppt");
+// Turn multer's own errors (file too large, unexpected field...) into clean 400 responses.
+const wrap = (handler: RequestHandler): RequestHandler =>
+    (req: Request, res: Response, next: NextFunction) =>
+        handler(req, res, (error?: unknown) => {
+            if (error instanceof multer.MulterError) {
+                const message =
+                    error.code === "LIMIT_FILE_SIZE"
+                        ? `PPT file is too large (maximum ${PPT_HARD_MAX_FILE_SIZE_MB} MB)`
+                        : error.message;
+                return next(new AppError(message, 400, ERROR_CODES.VALIDATION_ERROR));
+            }
+            next(error);
+        });
+
+export const uploadPPTFile = wrap(upload.single("ppt"));
+// Admin's sample/reference PPT format.
+export const uploadSamplePPTFile = wrap(upload.single("sample"));
