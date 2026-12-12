@@ -1,4 +1,3 @@
-import express from "express";
 import studentService from "./student.service";
 import { Request, Response } from "express";
 import { AppError } from "../../errors/AppError";
@@ -16,6 +15,13 @@ class studentController{
             message: "Student profile fetched successfully",
             data: getProfile
         })
+    }
+
+    async setMySection(req: Request, res: Response): Promise<Response> {
+        const userId = req.user?.userId;
+        if (!userId) throw new AppError("Sign in to set your section.", 401, ERROR_CODES.UNAUTHORIZED);
+
+        return res.json({ data: await studentService.setMySection(userId, req.body?.section) });
     }
 }
 

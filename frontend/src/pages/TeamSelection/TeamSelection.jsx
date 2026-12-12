@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { getMyProfile } from '../../services/profileService'
 
 import {
   getMyTeam,
@@ -15,7 +16,7 @@ import {
   cancelTeamRequest
 } from '../../services/teamService'
 
-import './Teamselection.css'
+import './TeamSelection.css'
 
 function initials(name) {
   return name
@@ -28,6 +29,7 @@ function TeamSelection() {
   const navigate = useNavigate()
 
   const [myTeam, setMyTeam] = useState(null)
+  const [section, setSection] = useState(null)
   const [receivedRequests, setReceivedRequests] = useState([])
   const [availableMembers, setAvailableMembers] = useState([])
   const [sentRequests, setSentRequests] = useState([])
@@ -37,50 +39,46 @@ function TeamSelection() {
   const [creating, setCreating] = useState(false)
   const [query, setQuery] = useState('')
 
-  const loadAll = useCallback(async () => {
-    setLoading(true)
-    setLoadError('')
+  const loadAll = useCallback(() => (
+    Promise.all([getMyTeam(), getReceivedTeamRequests(), getMyProfile()])
+      .then(async ([team, received, profile]) => {
+        setMyTeam(team)
+        setReceivedRequests(received)
+        setSection(profile.section)
 
-    try {
-      const [team, received] = await Promise.all([
-        getMyTeam(),
-        getReceivedTeamRequests()
-      ])
+        if (team?.status === 'FORMING' && team.isLeader && profile.section) {
+          const [members, sent] = await Promise.all([
+            getAvailableTeamMembers(),
+            getSentTeamRequests(team.id)
+          ])
 
-      setMyTeam(team)
-      setReceivedRequests(received)
-
-      if (team && team.status === 'FORMING') {
-        const [members, sent] = await Promise.all([
-          getAvailableTeamMembers(),
-          getSentTeamRequests(team.id)
-        ])
-
-        setAvailableMembers(members)
-        setSentRequests(sent)
-      } else {
-        setAvailableMembers([])
-        setSentRequests([])
-      }
-    } catch (error) {
-      setLoadError(
-        error.message || 'Could not load your team'
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+          setAvailableMembers(members)
+          setSentRequests(sent)
+        } else {
+          setAvailableMembers([])
+          setSentRequests([])
+        }
+        setLoadError('')
+      })
+      .catch((error) => setLoadError(error.message || 'Could not load your team'))
+      .finally(() => setLoading(false))
+  ), [])
 
   useEffect(() => {
     loadAll()
   }, [loadAll])
+
+  function reload() {
+    setLoading(true)
+    return loadAll()
+  }
 
   async function runAction(action) {
     setActionError('')
 
     try {
       await action()
-      await loadAll()
+      await reload()
     } catch (error) {
       setActionError(
         error.message || 'That action could not be completed'
@@ -94,7 +92,7 @@ function TeamSelection() {
 
     try {
       await createTeam()
-      await loadAll()
+      await reload()
     } catch (error) {
       setActionError(
         error.message || 'Could not create a team'
@@ -120,12 +118,12 @@ function TeamSelection() {
     )
   })
 
-  const totalSize = myTeam
-    ? 1 + myTeam.members.length
-    : 0
+  const visibleMembers = myTeam ? Number(Boolean(myTeam.leader)) + myTeam.members.length : 0
+  const totalSize = myTeam?.memberCount ?? visibleMembers
+  const hasHiddenMembers = visibleMembers < totalSize
 
-  const canComplete =
-    totalSize >= 2 && totalSize <= 4
+  const canComplete = !hasHiddenMembers && totalSize >= 2 && totalSize <= 4
+  const canManage = section && myTeam?.isLeader && myTeam.status === 'FORMING'
 
   const pendingReceived = receivedRequests.filter(
     (request) => request.status === 'PENDING'
@@ -141,10 +139,8 @@ function TeamSelection() {
             </h1>
 
             <p className="page-subtext">
-              Form your project team here. Invited students must
-              accept from their own account before they become
-              permanent team members, and a completed team is
-              required before you can submit a project proposal.
+              Form a team with students in your department and section.
+              Invite them here and mark your team complete before submitting a proposal.
             </p>
           </div>
 
@@ -177,13 +173,18 @@ function TeamSelection() {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={loadAll}
+            onClick={reload}
           >
             Try Again
           </button>
         </div>
       ) : (
         <>
+          {!section && (
+            <p className="field-hint">
+              <Link to="/profile">Set your section in Profile</Link> to join or create a team.
+            </p>
+          )}
           {actionError ? (
             <div className="team-action-error">
               {actionError}
@@ -216,14 +217,14 @@ function TeamSelection() {
 
                   <p className="empty-state-text">
                     Create a team to become its leader and start
-                    inviting classmates.
+                    inviting students in your section.
                   </p>
 
                   <button
                     type="button"
                     className="btn btn-primary"
                     style={{ marginTop: 14 }}
-                    disabled={creating}
+                    disabled={creating || !section}
                     onClick={handleCreateTeam}
                   >
                     {creating
@@ -234,7 +235,7 @@ function TeamSelection() {
               ) : (
                 <>
                   <div className="team-roster">
-                    <div className="team-roster-item">
+                    {myTeam.leader && <div className="team-roster-item">
                       <div className="team-candidate-avatar lead">
                         {initials(myTeam.leader.name)}
                       </div>
@@ -248,7 +249,7 @@ function TeamSelection() {
                           {myTeam.leader.department} · Leader
                         </div>
                       </div>
-                    </div>
+                    </div>}
 
                     {myTeam.members.map((member) => (
                       <div
@@ -276,7 +277,7 @@ function TeamSelection() {
                     ))}
                   </div>
 
-                  {myTeam.status === 'FORMING' ? (
+                  {canManage ? (
                     <>
                       <p
                         className="field-hint"
@@ -286,6 +287,12 @@ function TeamSelection() {
                         needs 2 to 4 students before it can be
                         marked complete.
                       </p>
+
+                      {hasHiddenMembers && (
+                        <p className="field-hint">
+                          Every team member must have the same section before the team can be completed.
+                        </p>
+                      )}
 
                       <button
                         type="button"
@@ -310,7 +317,7 @@ function TeamSelection() {
                         <input
                           type="text"
                           value={query}
-                          placeholder="Search classmates by name or email"
+                          placeholder="Search your section by name or email"
                           onChange={(event) =>
                             setQuery(event.target.value)
                           }
@@ -341,7 +348,7 @@ function TeamSelection() {
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"
-                                disabled={totalSize >= 4}
+                                disabled={totalSize >= 4 || hasHiddenMembers}
                                 onClick={() =>
                                   runAction(() =>
                                     sendTeamRequest(
@@ -361,11 +368,11 @@ function TeamSelection() {
                         ) : (
                           <div className="empty-state">
                             <div className="empty-state-title">
-                              No classmates found
+                              No available students in your section
                             </div>
 
                             <p className="empty-state-text">
-                              Try a different search term.
+                              {query ? 'Try a different search term.' : 'Students already in teams are unavailable.'}
                             </p>
                           </div>
                         )}
@@ -437,7 +444,7 @@ function TeamSelection() {
                         </div>
                       ) : null}
                     </>
-                  ) : (
+                  ) : myTeam.status === 'COMPLETED' ? (
                     <button
                       type="button"
                       className="btn btn-primary btn-block"
@@ -450,7 +457,7 @@ function TeamSelection() {
                     >
                       Continue to Submit Your Proposal
                     </button>
-                  )}
+                  ) : null}
                 </>
               )}
             </div>

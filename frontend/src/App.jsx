@@ -1,46 +1,94 @@
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
-import { useState, useEffect } from "react";
+
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+} from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
 import { getUserRole } from "./services/auth";
+import { getMyProfile } from "./services/profileService";
 
 import Navbar from "./components/Navbar/Navbar";
 import DashboardLayout from "./components/DashboardLayout/DashboardLayout";
 import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
 
 import Login from "./pages/Login/Login";
+import AdminRegistration from "./pages/Login/AdminRegistration";
 import ForgotPassword from "./pages/ForgotPassword/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword/ResetPassword";
 import Profile from "./pages/Profile/Profile";
 
 import StudentDashboard from "./pages/StudentDashboard/StudentDashboard";
 import TeacherDashboard from "./pages/TeacherDashboard/TeacherDashboard";
 import TeacherProjectProposal from "./pages/TeacherProjectProposal/TeacherProjectProposal";
+import TeacherProposedProjects from "./pages/TeacherProposedProjects/TeacherProposedProjects";
+import TeacherMentoringProjects from "./pages/TeacherMentoringProjects/TeacherMentoringProjects";
+import TeacherMentoringRequests from "./pages/TeacherMentoringRequests/TeacherMentoringRequests";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 
+// Admin Project Management
+import AdminProjectManagement from "./pages/AdminProjectManagement/AdminProjectManagement";
+
+// Project Selection
 import ProjectSelection from "./pages/Projectselection/Projectselection";
 import StudentIdea from "./pages/Studentidea/Studentidea";
 import FacultyIdea from "./pages/Facultyidea/Facultyidea";
 import ProjectBank from "./pages/Projectbank/Projectbank";
 import TeamSelection from "./pages/TeamSelection/TeamSelection";
 
+// Admin Project Bank Pages
+import AdminProjectBank from "./pages/Adminprojectbank/Adminprojectbank";
+import AdminAddProject from "./pages/Adminaddproject/Adminaddproject";
+import AdminUploadProjects from "./pages/Adminuploadprojects/Adminuploadprojects";
+import AdminAllocationControl from "./pages/Adminallocationcontrol/Adminallocationcontrol";
+
 import "./pages/Projectselection/Projectselection.css";
 
 function AppContent() {
   const location = useLocation();
-
-  const [role, setRole] = useState(getUserRole());
+  const role = getUserRole();
+  const [profile, setProfile] = useState(null);
 
   useEffect(() => {
-    setRole(getUserRole());
-  }, [location]);
+    let active = true;
+
+    const loadProfile = async () => {
+      try {
+        const data = await (role ? getMyProfile() : Promise.resolve(null));
+        if (active) setProfile(data);
+      } catch (error) {
+        if (active) {
+          console.error("Failed to load profile:", error);
+          setProfile(null);
+        }
+      }
+    };
+
+    loadProfile();
+    return () => { active = false; };
+  }, [location, role]);
+
+  const handleProfileUpdate = useCallback((updatedProfile) => {
+    setProfile(updatedProfile);
+  }, []);
 
   const isLoggedIn = !!role;
 
   return (
     <>
-      <Navbar isLoggedIn={isLoggedIn} />
+      <Navbar
+        isLoggedIn={isLoggedIn}
+        name={profile?.name || ""}
+        profileImage={profile?.profilePhotoUrl || ""}
+      />
 
       <Routes>
         {/* Authentication */}
+        <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/admin/register" element={<AdminRegistration />} />
 
         <Route
           path="/forgot-password"
@@ -48,35 +96,50 @@ function AppContent() {
         />
 
         <Route
-          path="/profile"
-          element={<Profile />}
+          path="/reset-password/:token"
+          element={<ResetPassword />}
         />
 
-        {/* Project Selection */}
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <Profile onProfileUpdate={handleProfileUpdate} />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Student Project Selection */}
         <Route
           path="/project-selection"
-          element={<ProjectSelection />}
-        />
+          element={
+            <ProtectedRoute allowedRole="student">
+              <DashboardLayout role="student" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<ProjectSelection />} />
 
-        <Route
-          path="/project-selection/student-idea"
-          element={<StudentIdea />}
-        />
+          <Route
+            path="student-idea"
+            element={<StudentIdea />}
+          />
 
-        <Route
-          path="/project-selection/faculty"
-          element={<FacultyIdea />}
-        />
+          <Route
+            path="faculty"
+            element={<FacultyIdea />}
+          />
 
-        <Route
-          path="/project-selection/bank"
-          element={<ProjectBank />}
-        />
+          <Route
+            path="bank"
+            element={<ProjectBank />}
+          />
 
-        <Route
-          path="/project-selection/team"
-          element={<TeamSelection />}
-        />
+          <Route
+            path="team"
+            element={<TeamSelection />}
+          />
+        </Route>
 
         {/* Student Dashboard */}
         <Route
@@ -87,10 +150,7 @@ function AppContent() {
             </ProtectedRoute>
           }
         >
-          <Route
-            index
-            element={<StudentDashboard />}
-          />
+          <Route index element={<StudentDashboard />} />
         </Route>
 
         {/* Teacher Dashboard */}
@@ -102,15 +162,73 @@ function AppContent() {
             </ProtectedRoute>
           }
         >
-          <Route
-            index
-            element={<TeacherDashboard />}
-          />
+          <Route index element={<TeacherDashboard />} />
 
           <Route
             path="project-proposals"
             element={<TeacherProjectProposal />}
           />
+
+          <Route
+            path="my-proposed-projects"
+            element={<TeacherProposedProjects />}
+          />
+
+          <Route
+            path="my-mentoring-projects"
+            element={<TeacherMentoringProjects />}
+          />
+
+          <Route
+            path="mentoring-requests"
+            element={<TeacherMentoringRequests />}
+          />
+        </Route>
+
+        {/* Admin Project Bank */}
+        <Route
+          path="/admin/project-bank"
+          element={
+            <ProtectedRoute allowedRole="admin">
+              <DashboardLayout role="admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AdminProjectBank />} />
+
+          <Route
+            path="add"
+            element={<AdminAddProject />}
+          />
+
+          <Route
+            path="upload"
+            element={<AdminUploadProjects />}
+          />
+        </Route>
+
+        {/* Admin Allocation Control */}
+        <Route
+          path="/admin/allocation-control"
+          element={
+            <ProtectedRoute allowedRole="admin">
+              <DashboardLayout role="admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AdminAllocationControl />} />
+        </Route>
+
+        {/* Admin Project Management */}
+        <Route
+          path="/admin/projects"
+          element={
+            <ProtectedRoute allowedRole="admin">
+              <DashboardLayout role="admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AdminProjectManagement />} />
         </Route>
 
         {/* Admin Dashboard */}
@@ -122,10 +240,7 @@ function AppContent() {
             </ProtectedRoute>
           }
         >
-          <Route
-            index
-            element={<AdminDashboard />}
-          />
+          <Route index element={<AdminDashboard />} />
         </Route>
       </Routes>
     </>

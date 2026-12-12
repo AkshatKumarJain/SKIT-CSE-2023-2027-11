@@ -68,10 +68,11 @@
 {
   "compilerOptions": {
     "target": "esnext",
-    "module": "CommonJS",
+    "module": "NodeNext",
 
     "rootDir": "./src",
     "outDir": "./dist",
+    "noEmitOnError": true,
 
     "strict": true,
     "esModuleInterop": true,

@@ -393,9 +393,7 @@ class TeamService {
     if (t.status !== "FORMING") this.fail("Team is not in forming state");
     const n = 1 + t.memberIds.length;
     if (n < MIN_TEAM_SIZE || n > MAX_TEAM_SIZE)
-      this.fail(
-        `Team must contain between ${MIN_TEAM_SIZE} and ${MAX_TEAM_SIZE} students`,
-      );
+      this.fail("Team must contain between 2 and 4 students");
     await this.requireClassmates(leader, t.memberIds);
     const team = await teamModel.findOneAndUpdate(
       { _id: t._id, status: "FORMING", memberIds: t.memberIds },

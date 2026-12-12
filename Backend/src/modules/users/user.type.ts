@@ -21,9 +21,11 @@ export interface createUserDTO{
     email: string;
     password: string;
     role?: "student" | "teacher" | "admin";
+    setupCode?: string;
     phoneNo: string;
     department: string;
     semester?: 7 | 8;
+    section?: string;
     rollNumber?: string;
     isTeamLeader?: boolean;
     designation?: string;
@@ -35,7 +37,7 @@ export interface createUserDTO{
 
 export interface IUpdateProfile{
     userId: string,
-    phoneNumber?: string,
+    phoneNo?: string,
     file?: Express.Multer.File | undefined
 }
 

@@ -1,8 +1,10 @@
-import { useNavigate } from "react-router-dom";
+
+import { useLocation, useNavigate } from "react-router-dom";
 import "./Sidebar.css";
 
 function Sidebar({ role }) {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const menuItems = {
     student: [
@@ -13,29 +15,68 @@ function Sidebar({ role }) {
 
     teacher: [
       "Dashboard",
-      "Project Proposals",
+      "Submit new Proposal",
+      "My Proposed Projects",
+      "Mentoring Requests",
+      "Project Mentoring by Me",
     ],
 
     admin: [
       "Dashboard",
       "Project Allocation",
       "Project Bank",
-      "Analytics",
+      "Profile",
     ],
+  };
+
+  const routes = {
+    student: {
+      Dashboard: "/student/dashboard",
+      "Project Selection": "/project-selection",
+      "My Team": "/project-selection/team",
+    },
+
+    teacher: {
+      Dashboard: "/teacher/dashboard",
+      "Submit new Proposal": "/teacher/dashboard/project-proposals",
+      "My Proposed Projects": "/teacher/dashboard/my-proposed-projects",
+      "Mentoring Requests": "/teacher/dashboard/mentoring-requests",
+      "Project Mentoring by Me": "/teacher/dashboard/my-mentoring-projects",
+    },
+
+    admin: {
+      Dashboard: "/admin/dashboard",
+      "Project Allocation": "/admin/allocation-control",
+      "Project Bank": "/admin/project-bank",
+      Profile: "/profile",
+    },
   };
 
   const items = menuItems[role] || [];
 
   const handleNavigation = (item) => {
-    if (role === "teacher") {
-      if (item === "Dashboard") {
-        navigate("/teacher/dashboard");
-      }
+    const path = routes[role]?.[item];
 
-      if (item === "Project Proposals") {
-        navigate("/teacher/dashboard/project-proposals");
-      }
+    if (path) {
+      navigate(path);
     }
+  };
+
+  const isActive = (item) => {
+    const path = routes[role]?.[item];
+
+    if (!path) {
+      return false;
+    }
+
+    if (item === "Dashboard") {
+      return location.pathname === path;
+    }
+
+    return (
+      location.pathname === path ||
+      location.pathname.startsWith(`${path}/`)
+    );
   };
 
   return (
@@ -49,7 +90,7 @@ function Sidebar({ role }) {
           {items.map((item) => (
             <button
               type="button"
-              className="sidebar-item"
+              className={`sidebar-item ${isActive(item) ? "active" : ""}`}
               key={item}
               onClick={() => handleNavigation(item)}
             >
