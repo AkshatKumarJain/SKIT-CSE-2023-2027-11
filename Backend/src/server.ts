@@ -1,7 +1,3 @@
-import dns from "node:dns";
-
-dns.setServers(["8.8.8.8", "8.8.4.4"]);
-dns.setDefaultResultOrder("ipv4first");
 import express from "express";
 import "dotenv/config";
 import cors from "cors";
@@ -9,6 +5,7 @@ import cors from "cors";
 import { connectDB } from "./config/db";
 import { errorHandler } from "./middlewares/errorHandler";
 import userRouter from "./modules/users/user.route";
+import userModel from "./modules/users/user.model";
 import studentRouter from "./modules/students/student.route";
 import teacherRouter from "./modules/teachers/teacher.route";
 import projectRoute from "./modules/projects/project.route";
@@ -29,11 +26,12 @@ import { loadAuth } from "./config/auth";
 
 const app = express();
 
-const PORT = process.env.PORT || 8000;
+const PORT = Number(process.env.PORT || 8000);
+const frontendOrigin = new URL(process.env.FRONTEND_URL || "http://localhost:5173").origin;
 
 app.use(
     cors({
-        origin: process.env.FRONTEND_URL || "http://localhost:5173",
+        origin: frontendOrigin,
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allowedHeaders: ["Content-type", "Authorization", "ngrok-skip-browser-warning"],
         credentials: true
@@ -64,18 +62,16 @@ app.use("/api/teacher/", teacherRouter);
 
 app.use("/api/teams/", teamRoute);
 app.use("/api/team-requests/", teamRequestRoute);
-app.use("/api/student/", studentRouter);
-app.use("/api/teacher/", teacherRouter);
-
 app.use(errorHandler);
 
 const startServer = async () => {
     try {
         await connectDB();
+        await userModel.init();
         await connectRedis();
         await loadAuth();
 
-        app.listen(PORT, () => {
+        app.listen(PORT, "0.0.0.0", () => {
             console.log(`Server running on port ${PORT}`);
         });
     } catch (error) {

@@ -3,6 +3,7 @@ import {
   BrowserRouter,
   Routes,
   Route,
+  Navigate,
   useLocation,
 } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
@@ -14,6 +15,7 @@ import DashboardLayout from "./components/DashboardLayout/DashboardLayout";
 import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
 
 import Login from "./pages/Login/Login";
+import AdminRegistration from "./pages/Login/AdminRegistration";
 import ForgotPassword from "./pages/ForgotPassword/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword/ResetPassword";
 import Profile from "./pages/Profile/Profile";
@@ -46,32 +48,27 @@ import "./pages/Projectselection/Projectselection.css";
 
 function AppContent() {
   const location = useLocation();
-
-  const [role, setRole] = useState(getUserRole());
+  const role = getUserRole();
   const [profile, setProfile] = useState(null);
 
   useEffect(() => {
-    const currentRole = getUserRole();
-
-    setRole(currentRole);
-
-    if (!currentRole) {
-      setProfile(null);
-      return;
-    }
+    let active = true;
 
     const loadProfile = async () => {
       try {
-        const data = await getMyProfile();
-        setProfile(data);
+        const data = await (role ? getMyProfile() : Promise.resolve(null));
+        if (active) setProfile(data);
       } catch (error) {
-        console.error("Failed to load profile:", error);
-        setProfile(null);
+        if (active) {
+          console.error("Failed to load profile:", error);
+          setProfile(null);
+        }
       }
     };
 
     loadProfile();
-  }, [location]);
+    return () => { active = false; };
+  }, [location, role]);
 
   const handleProfileUpdate = useCallback((updatedProfile) => {
     setProfile(updatedProfile);
@@ -89,7 +86,9 @@ function AppContent() {
 
       <Routes>
         {/* Authentication */}
+        <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/admin/register" element={<AdminRegistration />} />
 
         <Route
           path="/forgot-password"
@@ -104,9 +103,9 @@ function AppContent() {
         <Route
           path="/profile"
           element={
-            <Profile
-              onProfileUpdate={handleProfileUpdate}
-            />
+            <ProtectedRoute>
+              <Profile onProfileUpdate={handleProfileUpdate} />
+            </ProtectedRoute>
           }
         />
 

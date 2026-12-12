@@ -2,6 +2,7 @@ import "./ForgotPassword.css";
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { forgotPassword } from "../../services/authService";
+import skitLogo from "../../assets/skit-logo.jpg";
 
 function ForgotPassword() {
     const navigate = useNavigate();
@@ -46,7 +47,7 @@ function ForgotPassword() {
             <div className="forgot-password-card">
 
                 <img
-                    src="/src/assets/skit-logo.jpg"
+                    src={skitLogo}
                     alt="SKIT Jaipur"
                     className="forgot-password-logo"
                 />
@@ -66,8 +67,6 @@ function ForgotPassword() {
                             id="email"
                             placeholder="Enter your college email"
                             value={email}
-                            pattern="^[a-zA-Z0-9._%+-]+@skit\.ac\.in$"
-                            title="Please use your SKIT college email"
                             onChange={(e) => setEmail(e.target.value)}
                             required
                             disabled={isLoading}

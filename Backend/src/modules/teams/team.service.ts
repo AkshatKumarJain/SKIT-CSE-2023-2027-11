@@ -1,10 +1,13 @@
 import mongoose from "mongoose";
 import teamModel from "./team.model";
 import requestModel from "../teamRequests/teamRequest.model";
+import Student from "../students/student.model";
 import userModel from "../users/user.model";
+import type { IUser, UserDocument } from "../users/user.type";
 import { AppError } from "../../errors/AppError";
 import { ERROR_CODES } from "../../errors/errorCodes";
 import {
+  type ITeam,
   MAX_ADDITIONAL_MEMBERS,
   MAX_TEAM_SIZE,
   MIN_TEAM_SIZE,
@@ -13,6 +16,7 @@ import { sendEmail } from "../../config/nodemailer";
 
 const active = ["FORMING", "COMPLETED"] as const;
 const sid = (x: mongoose.Types.ObjectId | string) => x.toString();
+const memberFields = "name email department phoneNo";
 
 class TeamService {
   private fail(
@@ -39,17 +43,54 @@ class TeamService {
       $or: [{ leaderId: uid }, { memberIds: uid }],
     });
   }
-  private department(u: unknown) {
-    const b = (u as Record<string, unknown>).department;
-    return typeof b === "string" && b.trim() ? b.trim().toLowerCase() : null;
+  private async section(uid: mongoose.Types.ObjectId, session: mongoose.ClientSession | null = null) {
+    const profile = await Student.findOne({ userId: uid }).select("section").session(session);
+    return profile?.section;
   }
-  private sameClass(a: unknown, b: unknown) {
-    const x = this.department(a),
-      y = this.department(b);
-    if (!x || !y)
-      this.fail("Same-class validation requires department information");
-    if (x !== y)
-      this.fail("Requested student is not in the same class/department");
+
+  private async classmateFilter(
+    viewer: UserDocument,
+    candidates?: mongoose.Types.ObjectId[],
+    session: mongoose.ClientSession | null = null,
+  ): Promise<mongoose.QueryFilter<IUser>> {
+    const department = viewer.department?.trim();
+    const section = await this.section(viewer._id, session);
+    if (!department || !section) return { _id: { $in: [] } };
+
+    const profiles = await Student.find({
+      section,
+      ...(candidates ? { userId: { $in: candidates } } : {}),
+    }).select("userId -_id").session(session).lean();
+    const escapedDepartment = department.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return {
+      _id: { $in: profiles.map((profile) => profile.userId) },
+      role: "student",
+      department: new RegExp(`^\\s*${escapedDepartment}\\s*$`, "i"),
+    };
+  }
+
+  private async requireClassmates(
+    leader: UserDocument,
+    members: mongoose.Types.ObjectId[],
+    session: mongoose.ClientSession | null = null,
+  ) {
+    const filter = await this.classmateFilter(leader, members, session);
+    const count = await userModel.countDocuments(filter).session(session);
+    if (count !== members.length) {
+      this.fail("Only students in the same department and section can form a team.");
+    }
+  }
+
+  private async teamDetails(team: mongoose.HydratedDocument<ITeam>, viewer: UserDocument) {
+    const memberCount = 1 + team.memberIds.length;
+    const isLeader = sid(team.leaderId) === sid(viewer._id);
+    const classmates = await this.classmateFilter(viewer, [team.leaderId, ...team.memberIds]);
+    const match = { $or: [{ _id: viewer._id }, classmates] };
+    const populated = await team.populate([
+      { path: "leaderId", select: memberFields, match },
+      { path: "memberIds", select: memberFields, match },
+    ]);
+    return { ...populated.toObject(), memberCount, isLeader };
   }
   private async leaderTeam(uid: string, tid: string) {
     if (!mongoose.isValidObjectId(tid)) this.fail("Invalid team id");
@@ -68,6 +109,7 @@ class TeamService {
     const u = await this.student(uid);
     if (await this.activeTeam(u._id))
       this.fail("Student already belongs to an active team");
+    if (!(await this.section(u._id))) this.fail("Set your section in Profile before creating a team.");
     return teamModel.create({
       leaderId: u._id,
       memberIds: [],
@@ -75,16 +117,14 @@ class TeamService {
     });
   }
   async mine(uid: string) {
-    await this.student(uid);
+    const viewer = await this.student(uid);
     const t = await this.activeTeam(uid);
     if (!t) this.fail("No active team found", 404, ERROR_CODES.NOT_FOUND);
-    return t.populate([
-      { path: "leaderId", select: "name email department phoneNo" },
-      { path: "memberIds", select: "name email department phoneNo" },
-    ]);
+    return this.teamDetails(t, viewer);
   }
   async byId(uid: string, tid: string) {
     if (!mongoose.isValidObjectId(tid)) this.fail("Invalid team id");
+    const viewer = await this.student(uid);
     const t = await teamModel.findById(tid);
     if (!t) this.fail("Team not found", 404, ERROR_CODES.NOT_FOUND);
     if (sid(t.leaderId) !== uid && !t.memberIds.some((x) => sid(x) === uid))
@@ -93,30 +133,19 @@ class TeamService {
         403,
         ERROR_CODES.FORBIDDEN,
       );
-    return t.populate([
-      { path: "leaderId", select: "name email department phoneNo" },
-      { path: "memberIds", select: "name email department phoneNo" },
-    ]);
+    return this.teamDetails(t, viewer);
   }
   async available(uid: string) {
     const u = await this.student(uid);
     const t = await this.activeTeam(u._id);
     if (!t || sid(t.leaderId) !== uid || t.status !== "FORMING") return [];
     if (1 + t.memberIds.length >= MAX_TEAM_SIZE) return [];
-    const b = this.department(u);
-    if (!b) this.fail("Same-class validation requires department information");
+    const classmates = await this.classmateFilter(u);
     const students = await userModel
       .find({
-        role: "student",
-        // department is stored exactly as entered at registration, while b is
-        // lower-cased for comparison, so match case-insensitively.
-        department: new RegExp(
-          `^\\s*${b.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`,
-          "i",
-        ),
-        _id: { $nin: [u._id, ...t.memberIds] },
+        $and: [classmates, { _id: { $nin: [u._id, ...t.memberIds] } }],
       })
-      .select("name email department phoneNo")
+      .select(memberFields)
       .sort({ name: 1 });
     const result = [];
     for (const s of students)
@@ -135,9 +164,9 @@ class TeamService {
     if (sid(member._id) === uid) this.fail("Leader cannot be a member");
     if (t.memberIds.some((x) => sid(x) === sid(member._id)))
       this.fail("Student is already a team member");
+    await this.requireClassmates(leader, [...t.memberIds, member._id]);
     if (await this.activeTeam(member._id))
       this.fail("Student already belongs to another active team");
-    this.sameClass(leader, member);
     if (
       await requestModel.exists({
         teamId: t._id,
@@ -184,18 +213,23 @@ class TeamService {
     )
       return [];
     const t = await this.leaderTeam(uid, tid);
-    return requestModel
+    const leader = await this.student(uid);
+    const match = await this.classmateFilter(leader);
+    const requests = await requestModel
       .find({ teamId: t._id })
       .sort({ createdAt: -1 })
-      .populate("requestedStudentId", "name email department phoneNo");
+      .populate({ path: "requestedStudentId", select: memberFields, match });
+    return requests.filter((request) => request.requestedStudentId);
   }
   async received(uid: string) {
-    await this.student(uid);
-    return requestModel
+    const student = await this.student(uid);
+    const match = await this.classmateFilter(student);
+    const requests = await requestModel
       .find({ requestedStudentId: uid })
       .sort({ createdAt: -1 })
-      .populate("teamId")
-      .populate("requesterId", "name email department phoneNo");
+      .populate("teamId", "status")
+      .populate({ path: "requesterId", select: memberFields, match });
+    return requests.filter((request) => request.requesterId);
   }
   private async pending(uid: string, rid: string) {
     if (!mongoose.isValidObjectId(rid)) this.fail("Invalid request id");
@@ -243,13 +277,13 @@ class TeamService {
         )
           this.fail("Student already belongs to another active team");
         const leader = await userModel.findById(t.leaderId).session(session);
-        if (!leader)
+        if (!leader || leader.role !== "student")
           this.fail(
             "Team leader not found",
             404,
             ERROR_CODES.STUDENT_NOT_FOUND,
           );
-        this.sameClass(leader, member);
+        await this.requireClassmates(leader, [...t.memberIds, member._id], session);
         const updated = await teamModel.findOneAndUpdate(
           {
             _id: t._id,
@@ -293,13 +327,20 @@ class TeamService {
     return r.save();
   }
   async complete(uid: string, tid: string) {
+    const leader = await this.student(uid);
     const t = await this.leaderTeam(uid, tid);
     if (t.status !== "FORMING") this.fail("Team is not in forming state");
     const n = 1 + t.memberIds.length;
     if (n < MIN_TEAM_SIZE || n > MAX_TEAM_SIZE)
       this.fail("Team must contain between 2 and 4 students");
-    t.status = "COMPLETED";
-    return t.save();
+    await this.requireClassmates(leader, t.memberIds);
+    const team = await teamModel.findOneAndUpdate(
+      { _id: t._id, status: "FORMING", memberIds: t.memberIds },
+      { $set: { status: "COMPLETED" } },
+      { returnDocument: "after" },
+    );
+    if (!team) this.fail("The team changed. Reload it before completing it.", 409);
+    return this.teamDetails(team, leader);
   }
 }
 export = new TeamService();

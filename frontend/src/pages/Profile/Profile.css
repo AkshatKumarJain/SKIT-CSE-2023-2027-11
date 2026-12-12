@@ -151,7 +151,8 @@
     margin-top: 10px;
 }
 
-.mobile-actions button {
+.mobile-actions button,
+.section-form button {
     border: none;
     background: #0f2554;
     color: white;
@@ -161,7 +162,8 @@
     font-size: 13px;
 }
 
-.mobile-actions button:hover {
+.mobile-actions button:hover,
+.section-form button:hover:not(:disabled) {
     background: #091a3d;
 }
 
@@ -171,6 +173,17 @@
 
 .mobile-actions button:last-child:hover {
     background: #475569;
+}
+
+.section-form small {
+    display: block;
+    margin: 6px 0 10px;
+    color: #64748b;
+}
+
+.section-form .section-error {
+    color: #dc2626;
+    margin-bottom: 10px;
 }
 
 .image-error {
