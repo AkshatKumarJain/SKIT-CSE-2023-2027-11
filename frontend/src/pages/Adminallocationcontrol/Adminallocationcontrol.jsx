@@ -53,18 +53,6 @@ export function getWindowState(window, now) {
   return { status: 'OPEN', reason: 'OPEN' }
 }
 
-export function findOverlap(windows, phase, start, end) {
-  return (
-    windows.find(
-      (item) =>
-        item.isActive &&
-        item.phase !== phase &&
-        new Date(item.startDate) < end &&
-        new Date(item.endDate) > start
-    ) || null
-  )
-}
-
 export function formatRemaining(end, now) {
   const diff = new Date(end).getTime() - now.getTime()
 
@@ -286,7 +274,7 @@ function AdminAllocationControl() {
     return { meta, window, state: getWindowState(window, now) }
   })
 
-  const openCard = cards.find((card) => card.state.status === 'OPEN') || null
+  const openCards = cards.filter((card) => card.state.status === 'OPEN')
 
   function openDialog(card, mode) {
     const keepDates = mode === 'edit' || card.state.reason === 'SCHEDULED'
@@ -344,21 +332,6 @@ function AdminAllocationControl() {
 
     if (end <= new Date()) {
       setDialogError('The end must be in the future.')
-      return
-    }
-
-    const clash = findOverlap(windows, dialog.phase, start, end)
-
-    if (clash) {
-      const clashMeta = PHASES.find((item) => item.phase === clash.phase)
-
-      setDialogError(
-        `${clashMeta.title} is already set from ${formatDateTime(
-          clash.startDate
-        )} to ${formatDateTime(
-          clash.endDate
-        )}. Stages cannot overlap - close it first or choose different dates.`
-      )
       return
     }
 
@@ -497,21 +470,26 @@ async function runConfirm() {
         <h1 className="page-heading">Allocation Control</h1>
 
         <p className="page-subtext">
-          Control the availability of project categories for students. Open one
-          stage at a time for a set period, and it closes automatically when
-          the period ends.
+          Control the availability of project categories for students. You can
+          open multiple stages at the same time, each for its own selected period.
         </p>
       </div>
 
-      <div className={openCard ? 'alloc-summary open' : 'alloc-summary'}>
+      <div className={openCards.length > 0 ? 'alloc-summary open' : 'alloc-summary'}>
         <span className="alloc-summary-dot" />
 
-        {openCard ? (
-          <span>
-            <strong>{openCard.meta.title}</strong> is open for students. It
-            closes automatically on {formatDateTime(openCard.window.endDate)}{' '}
-            (in {formatRemaining(openCard.window.endDate, now)}).
-          </span>
+        {openCards.length > 0 ? (
+          <div>
+            <strong>
+              {openCards.length} {openCards.length === 1 ? 'stage is' : 'stages are'} open for students
+            </strong>
+            {openCards.map((card) => (
+              <div key={card.meta.phase}>
+                {card.meta.title} closes on {formatDateTime(card.window.endDate)}
+                {' '}(in {formatRemaining(card.window.endDate, now)}).
+              </div>
+            ))}
+          </div>
         ) : (
           <span>No stage is open for students right now.</span>
         )}
@@ -644,9 +622,9 @@ async function runConfirm() {
             </h2>
 
             <p className="modal-text">
-              Choose when this stage opens and closes. It opens and closes
-              automatically at these times, and only one stage can be open at a
-              time.
+              Choose when this stage opens and closes. Multiple stages can be
+              open simultaneously, and each stage closes automatically at its
+              scheduled end time.
             </p>
 
             <div className="alloc-dialog-grid">

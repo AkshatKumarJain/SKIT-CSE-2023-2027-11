@@ -26,6 +26,10 @@ import TeacherMentoringProjects from "./pages/TeacherMentoringProjects/TeacherMe
 import TeacherMentoringRequests from "./pages/TeacherMentoringRequests/TeacherMentoringRequests";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 
+// Admin Project Management
+import AdminProjectManagement from "./pages/AdminProjectManagement/AdminProjectManagement";
+
+// Project Selection
 import ProjectSelection from "./pages/Projectselection/Projectselection";
 import StudentIdea from "./pages/Studentidea/Studentidea";
 import FacultyIdea from "./pages/Facultyidea/Facultyidea";
@@ -115,10 +119,7 @@ function AppContent() {
             </ProtectedRoute>
           }
         >
-          <Route
-            index
-            element={<ProjectSelection />}
-          />
+          <Route index element={<ProjectSelection />} />
 
           <Route
             path="student-idea"
@@ -150,10 +151,7 @@ function AppContent() {
             </ProtectedRoute>
           }
         >
-          <Route
-            index
-            element={<StudentDashboard />}
-          />
+          <Route index element={<StudentDashboard />} />
         </Route>
 
         {/* Teacher Dashboard */}
@@ -165,30 +163,23 @@ function AppContent() {
             </ProtectedRoute>
           }
         >
-          <Route
-            index
-            element={<TeacherDashboard />}
-          />
+          <Route index element={<TeacherDashboard />} />
 
-          {/* Submit a new project proposal */}
           <Route
             path="project-proposals"
             element={<TeacherProjectProposal />}
           />
 
-          {/* View projects proposed by the faculty member */}
           <Route
             path="my-proposed-projects"
             element={<TeacherProposedProjects />}
           />
 
-          {/* View projects assigned to the faculty member for mentoring */}
           <Route
             path="my-mentoring-projects"
             element={<TeacherMentoringProjects />}
           />
 
-          {/* Review mentoring requests */}
           <Route
             path="mentoring-requests"
             element={<TeacherMentoringRequests />}
@@ -204,10 +195,7 @@ function AppContent() {
             </ProtectedRoute>
           }
         >
-          <Route
-            index
-            element={<AdminProjectBank />}
-          />
+          <Route index element={<AdminProjectBank />} />
 
           <Route
             path="add"
@@ -220,6 +208,7 @@ function AppContent() {
           />
         </Route>
 
+        {/* Admin Allocation Control */}
         <Route
           path="/admin/allocation-control"
           element={
@@ -228,10 +217,19 @@ function AppContent() {
             </ProtectedRoute>
           }
         >
-          <Route
-            index
-            element={<AdminAllocationControl />}
-          />
+          <Route index element={<AdminAllocationControl />} />
+        </Route>
+
+        {/* Admin Project Management */}
+        <Route
+          path="/admin/projects"
+          element={
+            <ProtectedRoute allowedRole="admin">
+              <DashboardLayout role="admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AdminProjectManagement />} />
         </Route>
 
         {/* Admin Dashboard */}
@@ -243,10 +241,7 @@ function AppContent() {
             </ProtectedRoute>
           }
         >
-          <Route
-            index
-            element={<AdminDashboard />}
-          />
+          <Route index element={<AdminDashboard />} />
         </Route>
       </Routes>
     </>
