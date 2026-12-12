@@ -14,7 +14,7 @@ const schema = new mongoose.Schema<ITeam>(
       validate: {
         validator: (v: mongoose.Types.ObjectId[]) =>
           v.length <= MAX_ADDITIONAL_MEMBERS,
-        message: "Maximum 3 additional members allowed",
+        message: `Maximum ${MAX_ADDITIONAL_MEMBERS} additional members allowed`,
       },
     },
     status: {

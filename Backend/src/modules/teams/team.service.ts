@@ -105,6 +105,21 @@ class TeamService {
     if (t.status === "CANCELLED") this.fail("Team is cancelled");
     return t;
   }
+  // Best-effort notification: a failed send must never fail the action
+  // that triggered it (same behaviour as the new-request email).
+  private async notify(to: string | undefined, subject: string, text: string) {
+    if (!to) return;
+    try {
+      await sendEmail({
+        from: process.env.SENDER_EMAIL || process.env.SMTP_USER,
+        to,
+        subject,
+        text,
+      });
+    } catch (err) {
+      console.error(`[team-request email] Failed to send "${subject}":`, err);
+    }
+  }
   async create(uid: string) {
     const u = await this.student(uid);
     if (await this.activeTeam(u._id))
@@ -158,7 +173,9 @@ class TeamService {
       this.fail("Member requests are closed for this team");
     if (!mongoose.isValidObjectId(studentId)) this.fail("Invalid student id");
     if (t.memberIds.length >= MAX_ADDITIONAL_MEMBERS)
-      this.fail("Maximum 3 additional members allowed");
+      this.fail(
+        `Maximum ${MAX_ADDITIONAL_MEMBERS} additional members allowed (team size is ${MIN_TEAM_SIZE}-${MAX_TEAM_SIZE} including the leader)`,
+      );
     const leader = await this.student(uid),
       member = await this.student(studentId);
     if (sid(member._id) === uid) this.fail("Leader cannot be a member");
@@ -249,6 +266,8 @@ class TeamService {
     const session = await mongoose.startSession();
     try {
       let result;
+      let leaderEmail: string | undefined;
+      let memberName = "";
       await session.withTransaction(async () => {
         const fresh = await requestModel
           .findOne({ _id: r._id, status: "PENDING" })
@@ -294,11 +313,19 @@ class TeamService {
           { $addToSet: { memberIds: member._id } },
           { new: true, session },
         );
-        if (!updated) this.fail("Maximum team size of 4 students reached");
+        if (!updated) this.fail(`Maximum team size of ${MAX_TEAM_SIZE} students reached`);
         fresh.status = "ACCEPTED";
         await fresh.save({ session });
         result = fresh;
+        leaderEmail = leader.email;
+        memberName = member.name;
       });
+      // Sent only after the transaction has committed.
+      await this.notify(
+        leaderEmail,
+        "Team request accepted",
+        `${memberName} has accepted your team-member request and joined your team. Please log in to the Project Allocation & Tracking application to view your team.`,
+      );
       return result;
     } finally {
       await session.endSession();
@@ -307,7 +334,17 @@ class TeamService {
   async reject(uid: string, rid: string) {
     const r = await this.pending(uid, rid);
     r.status = "REJECTED";
-    return r.save();
+    const saved = await r.save();
+    const [member, leader] = await Promise.all([
+      userModel.findById(uid).select("name"),
+      userModel.findById(r.requesterId).select("email"),
+    ]);
+    await this.notify(
+      leader?.email,
+      "Team request rejected",
+      `${member?.name ?? "A student"} has rejected your team-member request. Please log in to the Project Allocation & Tracking application to send a request to another student.`,
+    );
+    return saved;
   }
   async cancel(uid: string, rid: string) {
     if (!mongoose.isValidObjectId(rid)) this.fail("Invalid request id");
@@ -325,6 +362,30 @@ class TeamService {
       );
     r.status = "CANCELLED";
     return r.save();
+  }
+  // Lets a leader who opened team formation by mistake dismiss the team and
+  // become a regular student again. Only FORMING teams can be dismissed; once
+  // a team is COMPLETED it is used by project applications.
+  // The team is soft-cancelled (status CANCELLED) rather than removed so that
+  // existing references (request history) stay valid. CANCELLED teams are not
+  // "active", so the leader and any members who already joined are free again.
+  async dismiss(uid: string, tid: string) {
+    await this.student(uid);
+    const t = await this.leaderTeam(uid, tid);
+    if (t.status !== "FORMING")
+      this.fail("Only a team that is still forming can be dismissed");
+    const cancelled = await teamModel.findOneAndUpdate(
+      { _id: t._id, status: "FORMING" },
+      { $set: { status: "CANCELLED" } },
+      { returnDocument: "after" },
+    );
+    if (!cancelled)
+      this.fail("The team changed. Reload it before dismissing it.", 409);
+    await requestModel.updateMany(
+      { teamId: t._id, status: "PENDING" },
+      { $set: { status: "CANCELLED" } },
+    );
+    return { teamId: cancelled._id, status: cancelled.status };
   }
   async complete(uid: string, tid: string) {
     const leader = await this.student(uid);
