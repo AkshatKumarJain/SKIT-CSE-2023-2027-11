@@ -31,6 +31,10 @@ import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 // Admin Project Management
 import AdminProjectManagement from "./pages/AdminProjectManagement/AdminProjectManagement";
 
+// Admin Student Ideas and Faculty Projects
+import AdminStudentIdeas from "./pages/AdminStudentIdeas/AdminStudentIdeas";
+import AdminFacultyProjects from "./pages/AdminFacultyProjects/AdminFacultyProjects";
+
 // Project Selection
 import ProjectSelection from "./pages/Projectselection/Projectselection";
 import StudentIdea from "./pages/Studentidea/Studentidea";
@@ -67,7 +71,9 @@ function AppContent() {
     };
 
     loadProfile();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [location, role]);
 
   const handleProfileUpdate = useCallback((updatedProfile) => {
@@ -229,6 +235,30 @@ function AppContent() {
           }
         >
           <Route index element={<AdminProjectManagement />} />
+        </Route>
+
+        {/* Admin Student Ideas */}
+        <Route
+          path="/admin/student-ideas"
+          element={
+            <ProtectedRoute allowedRole="admin">
+              <DashboardLayout role="admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AdminStudentIdeas />} />
+        </Route>
+
+        {/* Admin Faculty Projects */}
+        <Route
+          path="/admin/faculty-projects"
+          element={
+            <ProtectedRoute allowedRole="admin">
+              <DashboardLayout role="admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AdminFacultyProjects />} />
         </Route>
 
         {/* Admin Dashboard */}

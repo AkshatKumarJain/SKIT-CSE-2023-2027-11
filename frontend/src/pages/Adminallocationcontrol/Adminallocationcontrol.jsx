@@ -470,8 +470,8 @@ async function runConfirm() {
         <h1 className="page-heading">Allocation Control</h1>
 
         <p className="page-subtext">
-          Control the availability of project categories for students. You can
-          open multiple stages at the same time, each for its own selected period.
+          Control the availability of project categories for students. Only one
+          stage can be open at a time.
         </p>
       </div>
 
@@ -480,15 +480,11 @@ async function runConfirm() {
 
         {openCards.length > 0 ? (
           <div>
-            <strong>
-              {openCards.length} {openCards.length === 1 ? 'stage is' : 'stages are'} open for students
-            </strong>
-            {openCards.map((card) => (
-              <div key={card.meta.phase}>
-                {card.meta.title} closes on {formatDateTime(card.window.endDate)}
-                {' '}(in {formatRemaining(card.window.endDate, now)}).
-              </div>
-            ))}
+            <strong>{openCards[0].meta.title} is currently open for students</strong>
+            <div>
+              Closes on {formatDateTime(openCards[0].window.endDate)}
+              {' '}(in {formatRemaining(openCards[0].window.endDate, now)}).
+            </div>
           </div>
         ) : (
           <span>No stage is open for students right now.</span>
@@ -622,9 +618,8 @@ async function runConfirm() {
             </h2>
 
             <p className="modal-text">
-              Choose when this stage opens and closes. Multiple stages can be
-              open simultaneously, and each stage closes automatically at its
-              scheduled end time.
+              Choose when this stage opens and closes. Opening this stage will
+              automatically lock the other project categories.
             </p>
 
             <div className="alloc-dialog-grid">

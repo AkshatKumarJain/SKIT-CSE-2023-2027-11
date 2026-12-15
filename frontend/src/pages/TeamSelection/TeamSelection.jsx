@@ -450,9 +450,7 @@ function TeamSelection() {
                       className="btn btn-primary btn-block"
                       style={{ marginTop: 14 }}
                       onClick={() =>
-                        navigate(
-                          '/project-selection/student-idea'
-                        )
+                        navigate('/project-selection')
                       }
                     >
                       Continue to Submit Your Proposal

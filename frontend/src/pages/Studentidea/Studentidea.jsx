@@ -9,6 +9,7 @@ import { getProjectSelectionStage } from '../../services/projectSelectionService
 import { getFacultyMembers } from '../../services/facultyService'
 
 import { checkSubmissionEligibility } from '../../services/eligibilityService'
+import { getMyTeam } from '../../services/teamService'
 
 import {
   submitOwnIdea,
@@ -278,28 +279,66 @@ const pageTitle =
   useEffect(() => {
     let isMounted = true
 
-    checkSubmissionEligibility()
-      .then((result) => {
+    async function checkEligibility() {
+      try {
+        // Check team membership and completion before allowing the form to load.
+        const currentTeam = await getMyTeam()
+
+        if (!isMounted) return
+
+        if (!currentTeam) {
+          setBlock({
+            title: 'Team Required',
+            message: 'You need to form or join a team before selecting a project.',
+            actionPath: '/team-selection',
+            actionLabel: 'Go to Team Selection'
+          })
+          return
+        }
+
+        if (currentTeam.status !== 'COMPLETED') {
+          setBlock({
+            title: 'Complete Your Team',
+            message: 'Your team must be completed before you can select or submit a project.',
+            actionPath: '/team-selection',
+            actionLabel: 'Complete Your Team'
+          })
+          return
+        }
+
+        if (currentTeam.isLeader !== true) {
+          setBlock({
+            title: 'Team Leader Only',
+            message: 'Only the team leader can select and submit a project for the team. Please ask your team leader to continue.',
+            actionPath: '/project-selection',
+            actionLabel: 'Back to Project Selection'
+          })
+          return
+        }
+
+        // Keep the existing eligibility checks, such as whether the team
+        // has already submitted or applied for a project.
+        const result = await checkSubmissionEligibility()
+
         if (!isMounted) return
 
         if (result.eligible) {
-          setTeam(result.team)
+          setTeam(currentTeam)
         } else {
           setBlock(result)
         }
-      })
-      .catch((error) => {
+      } catch (error) {
         if (isMounted) {
-          setTeamError(
-            error.message || 'Could not check your team status'
-          )
+          setTeamError(error.message || 'Could not check your team status')
         }
-      })
-      .finally(() => {
+      } finally {
         if (isMounted) {
           setTeamLoading(false)
         }
-      })
+      }
+    }
+
+    checkEligibility()
 
     return () => {
       isMounted = false
