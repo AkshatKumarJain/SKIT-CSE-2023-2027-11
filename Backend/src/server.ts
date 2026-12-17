@@ -14,6 +14,7 @@ import projectSelectionRoute from "./modules/projectSelections/projectSelection.
 import facultyProjectRoute from "./modules/facultyProjects/facultyProject.route";
 import projectPPTRoute from "./modules/projectPPTs/projectPPT.route";
 import pptSubmissionConfigRoute from "./modules/projectPPTs/pptSubmissionConfig.route";
+import labFacultyRoute from "./modules/labFaculty/labFaculty.route";
 
 
 import notificationRouter from "./modules/notifications/notification.route"
@@ -56,6 +57,7 @@ app.use("/api/project-selection/", projectSelectionRoute);
 app.use("/api/faculty-projects/", facultyProjectRoute);
 app.use("/api/project-ppts/", projectPPTRoute);
 app.use("/api/ppt-submission-config/", pptSubmissionConfigRoute);
+app.use("/api/lab-faculty/", labFacultyRoute);
 
 app.use("/api/student/", studentRouter);
 app.use("/api/teacher/", teacherRouter);
