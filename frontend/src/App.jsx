@@ -21,12 +21,14 @@ import ResetPassword from "./pages/ResetPassword/ResetPassword";
 import Profile from "./pages/Profile/Profile";
 
 import StudentDashboard from "./pages/StudentDashboard/StudentDashboard";
+import StudentPPTSubmission from "./pages/StudentPPTSubmission/StudentPPTSubmission";
 import TeacherDashboard from "./pages/TeacherDashboard/TeacherDashboard";
 import TeacherProjectProposal from "./pages/TeacherProjectProposal/TeacherProjectProposal";
 import TeacherProposedProjects from "./pages/TeacherProposedProjects/TeacherProposedProjects";
 import TeacherMentoringProjects from "./pages/TeacherMentoringProjects/TeacherMentoringProjects";
 import TeacherMentoringRequests from "./pages/TeacherMentoringRequests/TeacherMentoringRequests";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
+import AdminPPTSubmission from "./pages/AdminPPTSubmission/AdminPPTSubmission";
 
 // Admin Project Management
 import AdminProjectManagement from "./pages/AdminProjectManagement/AdminProjectManagement";
@@ -159,6 +161,18 @@ function AppContent() {
           <Route index element={<StudentDashboard />} />
         </Route>
 
+        {/* Student PPT Submission */}
+        <Route
+          path="/student/ppt-submission"
+          element={
+            <ProtectedRoute allowedRole="student">
+              <DashboardLayout role="student" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<StudentPPTSubmission />} />
+        </Route>
+
         {/* Teacher Dashboard */}
         <Route
           path="/teacher/dashboard"
@@ -259,6 +273,18 @@ function AppContent() {
           }
         >
           <Route index element={<AdminFacultyProjects />} />
+        </Route>
+
+        {/* Admin PPT Submission */}
+        <Route
+          path="/admin/ppt-submission"
+          element={
+            <ProtectedRoute allowedRole="admin">
+              <DashboardLayout role="admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AdminPPTSubmission />} />
         </Route>
 
         {/* Admin Dashboard */}
