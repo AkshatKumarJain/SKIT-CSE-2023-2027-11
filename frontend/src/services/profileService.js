@@ -12,7 +12,18 @@ export async function getMyProfile() {
         return apiFetch(ENDPOINTS.teacherProfile);
     }
 
+    if (role === "admin") {
+        return apiFetch(ENDPOINTS.adminProfile);
+    }
+
     throw new Error("Profile is not available for this role.");
+}
+
+export function setMySection(section) {
+    return apiFetch(`${ENDPOINTS.studentProfile}/section`, {
+        method: "PATCH",
+        body: JSON.stringify({ section }),
+    });
 }
 
 export async function updateMyProfile({ phoneNo, imageFile }) {

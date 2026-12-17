@@ -11,6 +11,7 @@ function Sidebar({ role }) {
       "Dashboard",
       "Project Selection",
       "My Team",
+      "PPT Submission",
     ],
 
     teacher: [
@@ -25,7 +26,8 @@ function Sidebar({ role }) {
       "Dashboard",
       "Project Allocation",
       "Project Bank",
-      "Analytics",
+      "PPT Submission",
+      "Profile",
     ],
   };
 
@@ -34,6 +36,7 @@ function Sidebar({ role }) {
       Dashboard: "/student/dashboard",
       "Project Selection": "/project-selection",
       "My Team": "/project-selection/team",
+      "PPT Submission": "/student/ppt-submission",
     },
 
     teacher: {
@@ -46,6 +49,10 @@ function Sidebar({ role }) {
 
     admin: {
       Dashboard: "/admin/dashboard",
+      "Project Allocation": "/admin/allocation-control",
+      "Project Bank": "/admin/project-bank",
+      "PPT Submission": "/admin/ppt-submission",
+      Profile: "/profile",
     },
   };
 

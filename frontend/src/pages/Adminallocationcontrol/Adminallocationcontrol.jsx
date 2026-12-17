@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import {
   getSelectionPhases,
@@ -52,18 +53,6 @@ export function getWindowState(window, now) {
   return { status: 'OPEN', reason: 'OPEN' }
 }
 
-export function findOverlap(windows, phase, start, end) {
-  return (
-    windows.find(
-      (item) =>
-        item.isActive &&
-        item.phase !== phase &&
-        new Date(item.startDate) < end &&
-        new Date(item.endDate) > start
-    ) || null
-  )
-}
-
 export function formatRemaining(end, now) {
   const diff = new Date(end).getTime() - now.getTime()
 
@@ -102,6 +91,7 @@ function resolveDialogDates(dialog) {
   const startUnchanged =
     dialog.originalStart &&
     dialog.start === toLocalInput(dialog.originalStart)
+
   const endUnchanged =
     dialog.originalEnd && dialog.end === toLocalInput(dialog.originalEnd)
 
@@ -260,6 +250,7 @@ function AdminAllocationControl() {
   function loadWindows() {
     setLoading(true)
     setLoadError('')
+
     fetchWindows()
       .catch((error) => {
         setLoadError(error.message || 'Could not load the stage schedule')
@@ -283,7 +274,7 @@ function AdminAllocationControl() {
     return { meta, window, state: getWindowState(window, now) }
   })
 
-  const openCard = cards.find((card) => card.state.status === 'OPEN') || null
+  const openCards = cards.filter((card) => card.state.status === 'OPEN')
 
   function openDialog(card, mode) {
     const keepDates = mode === 'edit' || card.state.reason === 'SCHEDULED'
@@ -307,6 +298,7 @@ function AdminAllocationControl() {
   function setQuickDuration(days) {
     const { start } = resolveDialogDates(dialog)
     const base = Number.isNaN(start.getTime()) ? new Date() : start
+
     setDialog({
       ...dialog,
       end: toLocalInput(addDays(base, days)),
@@ -343,33 +335,41 @@ function AdminAllocationControl() {
       return
     }
 
-    const clash = findOverlap(windows, dialog.phase, start, end)
+    const existingWindow = windows.find(
+      (item) => item.id === dialog.windowId
+    )
 
-    if (clash) {
-      const clashMeta = PHASES.find((item) => item.phase === clash.phase)
-      setDialogError(
-        `${clashMeta.title} is already set from ${formatDateTime(
-          clash.startDate
-        )} to ${formatDateTime(
-          clash.endDate
-        )}. Stages cannot overlap - close it first or choose different dates.`
+    const confirmShorten =
+      Boolean(existingWindow?.isActive) &&
+      getWindowState(existingWindow, new Date()).status === 'OPEN' &&
+      end.getTime() < new Date(existingWindow.endDate).getTime()
+
+    if (
+      confirmShorten &&
+      !window.confirm(
+        `You are shortening the ${dialog.title} selection window. Students will lose access earlier than originally scheduled. Do you want to continue?`
       )
+    ) {
       return
+    }
+
+    const dates = {
+      startDate: start.toISOString(),
+      endDate: end.toISOString()
     }
 
     setBusy(true)
 
     try {
-      const dates = {
-        startDate: start.toISOString(),
-        endDate: end.toISOString()
-      }
-
       if (dialog.windowId) {
-        await updateSelectionPhase(dialog.windowId, {
-          ...dates,
-          isActive: true
-        })
+        await updateSelectionPhase(
+          dialog.windowId,
+          {
+            ...dates,
+            isActive: true
+          },
+          confirmShorten
+        )
       } else {
         await createSelectionPhase({
           phase: dialog.phase,
@@ -387,27 +387,35 @@ function AdminAllocationControl() {
     }
   }
 
-  async function runConfirm() {
-    setBusy(true)
-    setConfirmError('')
+  
+async function runConfirm() {
+  setBusy(true)
+  setConfirmError('')
 
-    try {
-      if (confirm.action === 'close') {
-        await updateSelectionPhase(confirm.windowId, {
+  try {
+    if (confirm.action === 'close') {
+      await updateSelectionPhase(
+        confirm.windowId,
+        {
           endDate: new Date().toISOString()
-        })
-      } else {
-        await updateSelectionPhase(confirm.windowId, { isActive: false })
-      }
-
-      await fetchWindows()
-      setConfirm(null)
-    } catch (error) {
-      setConfirmError(error.message || 'Could not update this stage')
-    } finally {
-      setBusy(false)
+        },
+        true
+      )
+    } else {
+      await updateSelectionPhase(confirm.windowId, {
+        isActive: false
+      })
     }
+
+    await fetchWindows()
+    setConfirm(null)
+  } catch (error) {
+    setConfirmError(error.message || 'Could not update this stage')
+  } finally {
+    setBusy(false)
   }
+}
+
 
   function closeDialog() {
     if (!busy) setDialog(null)
@@ -425,7 +433,6 @@ function AdminAllocationControl() {
         <div className="page-header">
           <h1 className="page-heading">Allocation Control</h1>
         </div>
-
         <div className="loading-state">Loading stage schedule...</div>
       </div>
     )
@@ -463,21 +470,22 @@ function AdminAllocationControl() {
         <h1 className="page-heading">Allocation Control</h1>
 
         <p className="page-subtext">
-          Control the availability of project categories for students. Open one
-          stage at a time for a set period, and it closes automatically when
-          the period ends.
+          Control the availability of project categories for students. Only one
+          stage can be open at a time.
         </p>
       </div>
 
-      <div className={openCard ? 'alloc-summary open' : 'alloc-summary'}>
+      <div className={openCards.length > 0 ? 'alloc-summary open' : 'alloc-summary'}>
         <span className="alloc-summary-dot" />
 
-        {openCard ? (
-          <span>
-            <strong>{openCard.meta.title}</strong> is open for students. It
-            closes automatically on {formatDateTime(openCard.window.endDate)}{' '}
-            (in {formatRemaining(openCard.window.endDate, now)}).
-          </span>
+        {openCards.length > 0 ? (
+          <div>
+            <strong>{openCards[0].meta.title} is currently open for students</strong>
+            <div>
+              Closes on {formatDateTime(openCards[0].window.endDate)}
+              {' '}(in {formatRemaining(openCards[0].window.endDate, now)}).
+            </div>
+          </div>
         ) : (
           <span>No stage is open for students right now.</span>
         )}
@@ -507,7 +515,6 @@ function AdminAllocationControl() {
 
                 <div>
                   <div className="alloc-title">{meta.title}</div>
-
                   <div className="alloc-desc">{meta.description}</div>
                 </div>
               </div>
@@ -519,7 +526,6 @@ function AdminAllocationControl() {
               {rows.map(([label, value]) => (
                 <div className="alloc-meta" key={label}>
                   <div className="alloc-meta-label">{label}</div>
-
                   <div className="alloc-meta-value">{value}</div>
                 </div>
               ))}
@@ -612,9 +618,8 @@ function AdminAllocationControl() {
             </h2>
 
             <p className="modal-text">
-              Choose when this stage opens and closes. It opens and closes
-              automatically at these times, and only one stage can be open at a
-              time.
+              Choose when this stage opens and closes. Opening this stage will
+              automatically lock the other project categories.
             </p>
 
             <div className="alloc-dialog-grid">
@@ -658,7 +663,11 @@ function AdminAllocationControl() {
                   className="field-input"
                   value={dialog.end}
                   onChange={(event) =>
-                    setDialog({ ...dialog, end: event.target.value })
+                    setDialog({
+                      ...dialog,
+                      end: event.target.value,
+                      originalEnd: null
+                    })
                   }
                   required
                 />
@@ -680,7 +689,9 @@ function AdminAllocationControl() {
               ))}
             </div>
 
-            {dialogError ? <div className="form-error">{dialogError}</div> : null}
+            {dialogError ? (
+              <div className="form-error">{dialogError}</div>
+            ) : null}
 
             <div className="modal-actions">
               <button
@@ -692,7 +703,11 @@ function AdminAllocationControl() {
                 Cancel
               </button>
 
-              <button type="submit" className="btn btn-primary" disabled={busy}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={busy}
+              >
                 {busy
                   ? 'Saving...'
                   : dialog.mode === 'edit'
@@ -706,7 +721,10 @@ function AdminAllocationControl() {
 
       {confirm ? (
         <div className="modal-overlay" onClick={closeConfirm}>
-          <div className="modal" onClick={(event) => event.stopPropagation()}>
+          <div
+            className="modal"
+            onClick={(event) => event.stopPropagation()}
+          >
             <h2 className="modal-title">
               {confirm.action === 'close'
                 ? `Close ${confirm.title} now?`
@@ -719,7 +737,9 @@ function AdminAllocationControl() {
                 : 'The stage will stay locked and will not open on its scheduled date.'}
             </p>
 
-            {confirmError ? <div className="form-error">{confirmError}</div> : null}
+            {confirmError ? (
+              <div className="form-error">{confirmError}</div>
+            ) : null}
 
             <div className="modal-actions">
               <button

@@ -54,14 +54,11 @@ const userSchema = new mongoose.Schema<IUser>(
     {timestamps: true}
 );
 
-userSchema.pre("save", async function (next) {
-     const user = this as UserDocument;
-    if(!user.isModified("password"))
-        return;
-        const salt = await bcrypt.genSalt(10);
-        user.password = await bcrypt.hash(user.password, salt);
-    } 
-);
+userSchema.pre("save", async function () {
+    if (this.isModified("password")) {
+        this.password = await bcrypt.hash(this.password, 10);
+    }
+});
 
 userSchema.methods.comparePassword = async function (this: UserDocument,
     password: string

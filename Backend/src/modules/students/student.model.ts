@@ -18,6 +18,13 @@ const studentProfile = new mongoose.Schema<IStudent>({
         enum: [7, 8],
         required: true
     },
+    section: {
+        type: String,
+        required: true,
+        trim: true,
+        uppercase: true,
+        index: true
+    },
     isTeamLeader: {
         type: Boolean,
         default: false

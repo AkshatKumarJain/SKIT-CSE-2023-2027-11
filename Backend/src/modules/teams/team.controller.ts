@@ -80,6 +80,15 @@ class TeamController {
       ),
     });
   }
+  async dismiss(req: Request, res: Response) {
+    return res.json({
+      success: true,
+      data: await service.dismiss(
+        req.user?.userId as string,
+        String(req.params.teamId),
+      ),
+    });
+  }
   async complete(req: Request, res: Response) {
     return res.json({
       success: true,

@@ -6,9 +6,8 @@ import "./AdminDashboard.css";
 function AdminDashboard() {
   const [projects, setProjects] = useState([]);
   const [applications, setApplications] = useState([]);
-  const [students, setStudents] = useState([]);
+  const [overview, setOverview] = useState(null);
   const [phases, setPhases] = useState([]);
-  const [studentError, setStudentError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -21,27 +20,19 @@ function AdminDashboard() {
 
     const fetchDashboardData = async () => {
       try {
-        setLoading(true);
-        setError("");
-
-        const [projectData, applicationData, phaseData] =
+        const [projectData, applicationData, phaseData, overviewData] =
           await Promise.all([
             apiFetch("/api/projects"),
             apiFetch("/api/project-applications/admin"),
             apiFetch("/api/project-selection/").catch(() => []),
+            apiFetch("/api/user/admin/overview").catch(() => null),
           ]);
 
         setProjects(getArray(projectData, "projects"));
         setApplications(getArray(applicationData, "applications"));
         setPhases(getArray(phaseData, "phases"));
 
-        try {
-          const studentData = await apiFetch("/api/admin/students");
-          setStudents(getArray(studentData, "students"));
-          setStudentError(false);
-        } catch {
-          setStudentError(true);
-        }
+        setOverview(overviewData);
       } catch (err) {
         setError(err.message || "Unable to load dashboard data.");
       } finally {
@@ -212,7 +203,7 @@ function AdminDashboard() {
           <div className="stat-icon stat-purple">♙</div>
           <div>
             <span>Total Students</span>
-            <strong>{studentError ? "—" : students.length}</strong>
+            <strong>{overview?.studentCount ?? "—"}</strong>
           </div>
         </div>
 
@@ -220,8 +211,7 @@ function AdminDashboard() {
           <div className="stat-icon stat-green">♧</div>
           <div>
             <span>Total Mentors</span>
-            <strong>—</strong>
-            <small>Mentor API required</small>
+            <strong>{overview?.mentorCount ?? "—"}</strong>
           </div>
         </div>
 

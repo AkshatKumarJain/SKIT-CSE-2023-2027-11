@@ -1,15 +1,14 @@
-import express from "express";
-import { Request, Response } from "express";
+import type { Request, Response } from "express";
 import userService from "./user.service";
 import { AppError } from "../../errors/AppError";
 import { ERROR_CODES } from "../../errors/errorCodes";
-import userModel from "./user.model";
 
 class UserController {
 
     async createUser(req: Request, res: Response): Promise<Response> {
-        const {name, email, password, role, department, semester, rollNumber, isTeamLeader, designation, specialization, skills, isMentor, isLabFaculty }: any = req.body;
-        if (!name || !email || !password || !role || !department) {
+        const { name, email, password, role, department } = req.body ?? {};
+        if (typeof name !== "string" || !name.trim() || typeof email !== "string" || !email.trim() ||
+            typeof password !== "string" || !password || !role || typeof department !== "string" || !department.trim()) {
             throw new AppError("All fields are required!", 403, "")
         }
         
@@ -30,9 +29,27 @@ class UserController {
         })
 
     }
+
+    async registerAdmin(req: Request, res: Response): Promise<Response> {
+        const admin = await userService.registerAdmin(req.body ?? {});
+        return res.status(201).json({ message: "Admin account created successfully.", data: admin });
+    }
+
+    async getAdminProfile(req: Request, res: Response): Promise<Response> {
+        const userId = req.user?.userId;
+        if (!userId) throw new AppError("Unauthorized", 401, ERROR_CODES.UNAUTHORIZED);
+
+        const profile = await userService.getAdminProfile(userId);
+        return res.json({ data: profile });
+    }
+
+    async getAdminOverview(_req: Request, res: Response): Promise<Response> {
+        return res.json({ data: await userService.getAdminOverview() });
+    }
+
     async login(req: Request, res: Response): Promise<Response> {
-        const {email, password} = req.body;
-        if(!email || !password)
+        const { email, password } = req.body ?? {};
+        if(typeof email !== "string" || !email.trim() || typeof password !== "string" || !password)
         {
             throw new AppError("email and password are required", 400, ERROR_CODES.VALIDATION_ERROR);
         }
@@ -49,7 +66,7 @@ class UserController {
         {
             throw new AppError("userId is required", 404, ERROR_CODES.VALIDATION_ERROR);
         }
-        const isLogout = await userService.logout(userId);
+        await userService.logout(userId, req.get("authorization")?.split(" ")[1]);
         return res.status(200).json({
             data: userId,
             message: "user logout successful"
@@ -102,18 +119,14 @@ class UserController {
     }
 
     async updateUserProfile(req: Request, res: Response): Promise<Response> {
-        const userId = req.user!.userId;
+        const userId = req.user?.userId;
         if(!userId)
         {
             throw new AppError("Empty token", 400, ERROR_CODES.INVALID_TOKEN);
         }
 
         const phoneNo = req.body?.phoneNo;
-        const file = req?.file
-
-        
-        console.log("req.body:", req.body);
-        console.log("req.file:", req.file);
+        const file = req.file;
         
         if (!phoneNo && !req.file) {
           return res.status(200).json({
@@ -133,21 +146,22 @@ class UserController {
         
     }
     async changePassword(req: Request, res: Response): Promise<Response> {
-    const { currentPassword, newPassword, confirmPassword } = req.body;
+        const { currentPassword, newPassword, confirmPassword } = req.body ?? {};
+        const userId = req.user?.userId;
 
-    const userId = req.user?.userId;
+        if (!userId) {
+            throw new AppError("Unauthorized", 401, ERROR_CODES.INVALID_CREDENTIALS);
+        }
 
-    if (!userId) {
-        throw new AppError("Unauthorized", 401, ERROR_CODES.INVALID_CREDENTIALS);
+        await userService.changePassword(
+            userId, currentPassword, newPassword, confirmPassword, req.get("authorization")?.split(" ")[1],
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Password changed successfully. Please log in again."
+        });
     }
-
-    await userService.changePassword(userId, currentPassword, newPassword, confirmPassword);
-
-    return res.status(200).json({
-        success: true,
-        message: "Password changed successfully. Please log in again."
-    });
-}
 }
 
 export = new UserController();

@@ -14,6 +14,8 @@ function mapTeam(raw) {
   return {
     id: raw._id,
     status: raw.status,
+    isLeader: raw.isLeader,
+    memberCount: raw.memberCount,
     leader: raw.leaderId ? mapMember(raw.leaderId) : null,
     members: (raw.memberIds || []).map(mapMember)
   }

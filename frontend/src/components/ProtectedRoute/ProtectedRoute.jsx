@@ -8,7 +8,7 @@ function ProtectedRoute({ allowedRole, children }) {
         return <Navigate to="/login" replace />;
     }
 
-    if (role !== allowedRole) {
+    if (allowedRole && role !== allowedRole) {
         return <Navigate to={`/${role}/dashboard`} replace />;
     }
 

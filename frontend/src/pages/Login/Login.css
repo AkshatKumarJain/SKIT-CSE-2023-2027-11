@@ -131,6 +131,19 @@
   margin-bottom: 15px;
 }
 
+.login-notice {
+  color: #166534;
+  font-size: 14px;
+  margin-bottom: 15px;
+}
+
+.login-alternate-link {
+  display: inline-block;
+  margin-top: 20px;
+  color: #0f2554;
+  font-size: 14px;
+}
+
 .forgot-password {
   text-align: right;
   margin-bottom: 20px;

@@ -3,12 +3,14 @@ import { useState } from "react";
 import "./Login.css";
 import { loginUser } from "../../services/authService";
 import { getUserRole } from "../../services/auth";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import skitLogo from "../../assets/skit-logo.jpg";
 
 function Login() {
     const navigate = useNavigate();
+    const { state } = useLocation();
 
-    const [email, setEmail] = useState("");
+    const [email, setEmail] = useState(state?.email || "");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState("");
@@ -33,7 +35,8 @@ function Login() {
 
         setError("");
 
-        if (!email.toLowerCase().endsWith("@skit.ac.in")) {
+        const normalizedEmail = email.trim().toLowerCase();
+        if (!normalizedEmail.endsWith("@skit.ac.in")) {
             setError("Please use your SKIT college email.");
             return;
         }
@@ -41,7 +44,7 @@ function Login() {
         setLoading(true);
 
         try {
-            await loginUser(email, password);
+            await loginUser(normalizedEmail, password);
 
             const role = getUserRole();
 
@@ -73,7 +76,7 @@ function Login() {
             <div className="login-card">
 
                 <img
-                    src="/src/assets/skit-logo.jpg"
+                    src={skitLogo}
                     alt="SKIT Jaipur"
                     className="login-logo"
                 />
@@ -83,6 +86,10 @@ function Login() {
                 <p className="login-subtitle">
                     Login to your account
                 </p>
+
+                {state?.adminRegistered && (
+                    <p className="login-notice" role="status">Admin account created. Sign in to continue.</p>
+                )}
 
                 <form onSubmit={handleLogin}>
 
@@ -97,8 +104,6 @@ function Login() {
                             placeholder="Enter your college email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            pattern="^[a-zA-Z0-9._%+\-]+@skit\.ac\.in$"
-                            title="Please use your SKIT college email"
                             autoComplete="username"
                             required
                         />
@@ -196,6 +201,8 @@ function Login() {
                     </button>
 
                 </form>
+
+                <Link className="login-alternate-link" to="/admin/register">Register an admin account</Link>
 
             </div>
         </div>

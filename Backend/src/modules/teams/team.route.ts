@@ -9,6 +9,7 @@ r.get("/my", auth, c.mine);
 r.get("/available-members", auth, c.available);
 r.get("/:teamId", auth, c.byId);
 r.patch("/:teamId/complete", auth, c.complete);
+r.delete("/:teamId", auth, c.dismiss);
 r.post("/:teamId/requests", auth, c.request);
 r.get("/:teamId/requests", auth, c.requests);
 export default r;
