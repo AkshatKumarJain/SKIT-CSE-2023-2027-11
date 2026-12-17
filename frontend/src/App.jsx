@@ -22,6 +22,9 @@ import Profile from "./pages/Profile/Profile";
 
 import StudentDashboard from "./pages/StudentDashboard/StudentDashboard";
 import StudentPPTSubmission from "./pages/StudentPPTSubmission/StudentPPTSubmission";
+import LabFacultyDashboard from "./pages/LabFacultyDashboard/LabFacultyDashboard.jsx";
+import LabSectionStudents from "./pages/LabSectionStudents/LabSectionStudents";
+import LabPPTReview from "./pages/LabPPTReview/LabPPTReview";
 import TeacherDashboard from "./pages/TeacherDashboard/TeacherDashboard";
 import TeacherProjectProposal from "./pages/TeacherProjectProposal/TeacherProjectProposal";
 import TeacherProposedProjects from "./pages/TeacherProposedProjects/TeacherProposedProjects";
@@ -29,6 +32,7 @@ import TeacherMentoringProjects from "./pages/TeacherMentoringProjects/TeacherMe
 import TeacherMentoringRequests from "./pages/TeacherMentoringRequests/TeacherMentoringRequests";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import AdminPPTSubmission from "./pages/AdminPPTSubmission/AdminPPTSubmission";
+import AdminLabFaculty from "./pages/AdminLabFaculty/AdminLabFaculty";
 
 // Admin Project Management
 import AdminProjectManagement from "./pages/AdminProjectManagement/AdminProjectManagement";
@@ -205,6 +209,21 @@ function AppContent() {
           />
         </Route>
 
+        {/* Teacher - Lab Faculty section */}
+        <Route
+          path="/teacher/lab"
+          element={
+            <ProtectedRoute allowedRole="teacher">
+              <DashboardLayout role="teacher" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<LabFacultyDashboard />} />
+          <Route path="students" element={<LabSectionStudents />} />
+          <Route path="ppt-review" element={<LabPPTReview />} />
+        </Route>
+
         {/* Admin Project Bank */}
         <Route
           path="/admin/project-bank"
@@ -273,6 +292,18 @@ function AppContent() {
           }
         >
           <Route index element={<AdminFacultyProjects />} />
+        </Route>
+
+        {/* Admin Lab Faculty */}
+        <Route
+          path="/admin/lab-faculty"
+          element={
+            <ProtectedRoute allowedRole="admin">
+              <DashboardLayout role="admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AdminLabFaculty />} />
         </Route>
 
         {/* Admin PPT Submission */}
