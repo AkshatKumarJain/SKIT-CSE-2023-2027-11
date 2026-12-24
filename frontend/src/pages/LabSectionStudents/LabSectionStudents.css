@@ -258,3 +258,24 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Project title opens the project progress page */
+.lss-project-link {
+  display: block;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #0f2554;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.lss-project-link:hover {
+  color: #1d4ed8;
+}
