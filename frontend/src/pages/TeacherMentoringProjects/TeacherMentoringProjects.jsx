@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { getMyMentoredProjects } from "../../services/facultyService";
 import "./TeacherMentoringProjects.css";
 
@@ -44,6 +45,7 @@ function getTeamMembers(project) {
 }
 
 function TeacherMentoringProjects() {
+  const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -296,6 +298,16 @@ function TeacherMentoringProjects() {
                     ))}
                   </div>
                 )}
+
+                <div className="mentoring-project-actions">
+                  <button
+                    type="button"
+                    className="mentoring-progress-button"
+                    onClick={() => navigate(`/teacher/project/${project._id}`)}
+                  >
+                    View progress &amp; updates
+                  </button>
+                </div>
               </article>
             );
           })}

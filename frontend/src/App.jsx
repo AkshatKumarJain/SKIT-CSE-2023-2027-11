@@ -1,4 +1,3 @@
-
 import {
   BrowserRouter,
   Routes,
@@ -22,9 +21,12 @@ import Profile from "./pages/Profile/Profile";
 
 import StudentDashboard from "./pages/StudentDashboard/StudentDashboard";
 import StudentPPTSubmission from "./pages/StudentPPTSubmission/StudentPPTSubmission";
-import LabFacultyDashboard from "./pages/LabFacultyDashboard/LabFacultyDashboard.jsx";
+import LabFacultyDashboard from "./pages/LabFacultyDashboard/LabFacultyDashboard";
 import LabSectionStudents from "./pages/LabSectionStudents/LabSectionStudents";
 import LabPPTReview from "./pages/LabPPTReview/LabPPTReview";
+import StudentSRSSubmission from "./pages/StudentSRSSubmission/StudentSRSSubmission";
+import SRSReview from "./pages/SRSReview/SRSReview";
+import ProjectProgressDetails from "./pages/ProjectProgressDetails/ProjectProgressDetails";
 import TeacherDashboard from "./pages/TeacherDashboard/TeacherDashboard";
 import TeacherProjectProposal from "./pages/TeacherProjectProposal/TeacherProjectProposal";
 import TeacherProposedProjects from "./pages/TeacherProposedProjects/TeacherProposedProjects";
@@ -33,6 +35,7 @@ import TeacherMentoringRequests from "./pages/TeacherMentoringRequests/TeacherMe
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import AdminPPTSubmission from "./pages/AdminPPTSubmission/AdminPPTSubmission";
 import AdminLabFaculty from "./pages/AdminLabFaculty/AdminLabFaculty";
+import AdminSRSSubmission from "./pages/AdminSRSSubmission/AdminSRSSubmission";
 
 // Admin Project Management
 import AdminProjectManagement from "./pages/AdminProjectManagement/AdminProjectManagement";
@@ -165,6 +168,29 @@ function AppContent() {
           <Route index element={<StudentDashboard />} />
         </Route>
 
+        {/* Student SRS Submission and project progress */}
+        <Route
+          path="/student/srs-submission"
+          element={
+            <ProtectedRoute allowedRole="student">
+              <DashboardLayout role="student" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<StudentSRSSubmission />} />
+        </Route>
+
+        <Route
+          path="/student/project/:applicationId"
+          element={
+            <ProtectedRoute allowedRole="student">
+              <DashboardLayout role="student" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<ProjectProgressDetails />} />
+        </Route>
+
         {/* Student PPT Submission */}
         <Route
           path="/student/ppt-submission"
@@ -203,10 +229,24 @@ function AppContent() {
             element={<TeacherMentoringProjects />}
           />
 
+          <Route path="srs-review" element={<SRSReview stage="mentor" />} />
+
           <Route
             path="mentoring-requests"
             element={<TeacherMentoringRequests />}
           />
+        </Route>
+
+        {/* Teacher - open one project (mentor / lab faculty) */}
+        <Route
+          path="/teacher/project/:applicationId"
+          element={
+            <ProtectedRoute allowedRole="teacher">
+              <DashboardLayout role="teacher" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<ProjectProgressDetails />} />
         </Route>
 
         {/* Teacher - Lab Faculty section */}
@@ -222,6 +262,7 @@ function AppContent() {
           <Route path="dashboard" element={<LabFacultyDashboard />} />
           <Route path="students" element={<LabSectionStudents />} />
           <Route path="ppt-review" element={<LabPPTReview />} />
+          <Route path="srs-review" element={<SRSReview stage="lab" />} />
         </Route>
 
         {/* Admin Project Bank */}
@@ -292,6 +333,29 @@ function AppContent() {
           }
         >
           <Route index element={<AdminFacultyProjects />} />
+        </Route>
+
+        {/* Admin SRS Submission and project progress */}
+        <Route
+          path="/admin/srs-submission"
+          element={
+            <ProtectedRoute allowedRole="admin">
+              <DashboardLayout role="admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AdminSRSSubmission />} />
+        </Route>
+
+        <Route
+          path="/admin/project/:applicationId"
+          element={
+            <ProtectedRoute allowedRole="admin">
+              <DashboardLayout role="admin" />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<ProjectProgressDetails />} />
         </Route>
 
         {/* Admin Lab Faculty */}

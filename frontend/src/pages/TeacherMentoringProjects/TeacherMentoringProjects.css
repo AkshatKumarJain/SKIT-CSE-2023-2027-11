@@ -361,3 +361,28 @@
   font-size: 13px;
   line-height: 1.6;
 }
+
+/* Open a project to see its progress and updates */
+.mentoring-project-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.mentoring-progress-button {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 7px;
+  background: #0f2554;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.mentoring-progress-button:hover {
+  background: #193b79;
+}
