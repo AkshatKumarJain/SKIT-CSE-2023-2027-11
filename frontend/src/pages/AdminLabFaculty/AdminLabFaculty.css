@@ -1,0 +1,402 @@
+.alf-page {
+  width: 100%;
+  max-width: 1200px;
+  color: #334155;
+}
+
+.alf-header {
+  margin-bottom: 22px;
+}
+
+.alf-header h1 {
+  margin: 0 0 8px;
+  color: #0f2554;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.alf-header p {
+  margin: 0;
+  max-width: 720px;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.alf-header .alf-note {
+  margin-top: 10px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.alf-alert {
+  padding: 13px 15px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.alf-alert-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+.alf-alert-success {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+
+.alf-alert-info {
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  color: #1e3a8a;
+}
+
+.alf-state {
+  padding: 40px 20px;
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  color: #64748b;
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Tabs */
+
+.alf-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #e2e8f0;
+  overflow-x: auto;
+}
+
+.alf-tab {
+  padding: 11px 18px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.alf-tab:hover {
+  color: #0f2554;
+}
+
+.alf-tab.active {
+  border-bottom-color: #0f2554;
+  color: #0f2554;
+}
+
+/* Inputs and buttons */
+
+.alf-input {
+  width: 100%;
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  color: #334155;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.alf-input:focus {
+  border-color: #0f2554;
+  outline: 2px solid rgba(15, 37, 84, 0.12);
+}
+
+.alf-search {
+  margin-bottom: 16px;
+}
+
+.alf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.alf-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.alf-btn-primary {
+  background: #0f2554;
+  color: #ffffff;
+}
+
+.alf-btn-primary:hover:not(:disabled) {
+  background: #193b79;
+}
+
+.alf-btn-light {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f2554;
+}
+
+.alf-btn-light:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+/* Cards */
+
+.alf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  margin-bottom: 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.alf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+}
+
+.alf-grid .alf-card {
+  margin-bottom: 0;
+}
+
+.alf-teacher-top,
+.alf-class-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.alf-teacher-info h3,
+.alf-class-top h3 {
+  margin: 0 0 4px;
+  color: #0f2554;
+  font-size: 18px;
+}
+
+.alf-teacher-info p,
+.alf-class-top p {
+  margin: 0 0 4px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.alf-teacher-info span {
+  color: #94a3b8;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.alf-roles {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.alf-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.alf-toggle input,
+.alf-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: #0f2554;
+}
+
+.alf-count {
+  padding: 5px 11px;
+  background: #eff6ff;
+  border-radius: 6px;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.alf-sections-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.alf-sections-title {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.alf-muted {
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.alf-warn {
+  color: #c2410c;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.alf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.alf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 11px;
+  background: #eef2f7;
+  border-radius: 999px;
+  color: #0f2554;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.alf-chip-x {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #dbe3ee;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.alf-chip-x:hover:not(:disabled) {
+  background: #fecaca;
+  color: #b91c1c;
+}
+
+.alf-chip-confirm {
+  padding-right: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.alf-chip-yes,
+.alf-chip-no {
+  padding: 3px 9px;
+  border: none;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.alf-chip-yes {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.alf-chip-no {
+  background: #ffffff;
+  color: #475569;
+}
+
+.alf-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.alf-assign-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+}
+
+.alf-hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.alf-check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.alf-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.alf-check small {
+  display: block;
+  margin-top: 2px;
+  color: #64748b;
+  font-weight: 400;
+}
+
+.alf-add-row {
+  display: flex;
+  gap: 10px;
+}
+
+@media (max-width: 768px) {
+  .alf-header h1 {
+    font-size: 24px;
+  }
+
+  .alf-teacher-top {
+    flex-direction: column;
+  }
+
+  .alf-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .alf-add-row {
+    flex-direction: column;
+  }
+}

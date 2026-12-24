@@ -299,7 +299,18 @@ function LabSectionStudents() {
                         <td>
                           {student.project ? (
                             <>
-                              <strong>{student.project.title}</strong>
+                              <button
+                                type="button"
+                                className="lss-project-link"
+                                onClick={() =>
+                                  navigate(
+                                    `/teacher/project/${student.project.applicationId}`
+                                  )
+                                }
+                                title="View progress and updates"
+                              >
+                                {student.project.title}
+                              </button>
                               <span className="lss-sub">
                                 {formatStatus(student.project.status)}
                               </span>

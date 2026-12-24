@@ -13,6 +13,7 @@ const MENTOR_ITEMS = [
   { label: "My Proposed Projects", path: "/teacher/dashboard/my-proposed-projects" },
   { label: "Mentoring Requests", path: "/teacher/dashboard/mentoring-requests" },
   { label: "Project Mentoring by Me", path: "/teacher/dashboard/my-mentoring-projects" },
+  { label: "SRS Review", path: "/teacher/dashboard/srs-review" },
 ];
 
 // Links for a teacher who is lab faculty of one or more sections.
@@ -20,6 +21,7 @@ const LAB_ITEMS = [
   { label: "Lab Dashboard", path: "/teacher/lab/dashboard" },
   { label: "Section Students", path: "/teacher/lab/students" },
   { label: "PPT Review", path: "/teacher/lab/ppt-review" },
+  { label: "SRS Review", path: "/teacher/lab/srs-review" },
 ];
 
 function Sidebar({ role }) {
@@ -58,6 +60,7 @@ function Sidebar({ role }) {
       "Dashboard",
       "Project Selection",
       "My Team",
+      "SRS Submission",
       "PPT Submission",
     ],
 
@@ -67,12 +70,14 @@ function Sidebar({ role }) {
       "My Proposed Projects",
       "Mentoring Requests",
       "Project Mentoring by Me",
+      "SRS Review",
     ],
 
     admin: [
       "Dashboard",
       "Project Allocation",
       "Project Bank",
+      "SRS Submission",
       "PPT Submission",
       "Lab Faculty",
       "Profile",
@@ -84,6 +89,7 @@ function Sidebar({ role }) {
       Dashboard: "/student/dashboard",
       "Project Selection": "/project-selection",
       "My Team": "/project-selection/team",
+      "SRS Submission": "/student/srs-submission",
       "PPT Submission": "/student/ppt-submission",
     },
 
@@ -93,12 +99,14 @@ function Sidebar({ role }) {
       "My Proposed Projects": "/teacher/dashboard/my-proposed-projects",
       "Mentoring Requests": "/teacher/dashboard/mentoring-requests",
       "Project Mentoring by Me": "/teacher/dashboard/my-mentoring-projects",
+      "SRS Review": "/teacher/dashboard/srs-review",
     },
 
     admin: {
       Dashboard: "/admin/dashboard",
       "Project Allocation": "/admin/allocation-control",
       "Project Bank": "/admin/project-bank",
+      "SRS Submission": "/admin/srs-submission",
       "PPT Submission": "/admin/ppt-submission",
       "Lab Faculty": "/admin/lab-faculty",
       Profile: "/profile",
