@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import "./StudentDashboard.css";
 import { getMyApplications } from "../../services/applicationService";
+import { getMyProjectProgress } from "../../services/projectTrackingService";
+import ProjectProgress from "../../components/ProjectProgress/ProjectProgress";
 
 function StudentDashboard() {
+  const navigate = useNavigate();
+
   const [application, setApplication] = useState(null);
+  // Progress and updates (approval, SRS, PPT) of the team's project(s).
+  const [progressList, setProgressList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -31,6 +38,23 @@ function StudentDashboard() {
     };
 
     loadApplication();
+  }, []);
+
+  // Loaded separately: if it fails the rest of the dashboard still works.
+  useEffect(() => {
+    let active = true;
+
+    getMyProjectProgress()
+      .then((list) => {
+        if (active) setProgressList(list);
+      })
+      .catch((error) => {
+        console.error("Failed to load project progress:", error);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (loading) {
@@ -192,6 +216,26 @@ function StudentDashboard() {
           <p>You are not part of a team yet.</p>
         )}
       </div>
+
+      {/* Project progress and updates */}
+      {progressList.length > 0 && (
+        <div className="dashboard-progress">
+          <h2 className="dashboard-progress-title">
+            Project Progress &amp; Updates
+          </h2>
+
+          {progressList.map((progress) => (
+            <ProjectProgress
+              key={progress.applicationId}
+              progress={progress}
+              compact
+              onOpen={() =>
+                navigate(`/student/project/${progress.applicationId}`)
+              }
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
