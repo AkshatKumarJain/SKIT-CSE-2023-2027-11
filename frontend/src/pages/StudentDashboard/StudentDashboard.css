@@ -140,3 +140,15 @@
     padding: 10px 12px;
   }
 }
+
+/* Project progress and updates */
+.dashboard-progress {
+  margin-top: 8px;
+}
+
+.dashboard-progress-title {
+  margin: 0 0 16px;
+  color: #0f2554;
+  font-size: 20px;
+  font-weight: 650;
+}

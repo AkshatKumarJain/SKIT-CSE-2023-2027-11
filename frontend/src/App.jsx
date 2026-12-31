@@ -26,6 +26,7 @@ import LabSectionStudents from "./pages/LabSectionStudents/LabSectionStudents";
 import LabPPTReview from "./pages/LabPPTReview/LabPPTReview";
 import StudentSRSSubmission from "./pages/StudentSRSSubmission/StudentSRSSubmission";
 import SRSReview from "./pages/SRSReview/SRSReview";
+import MentorPPTReview from "./pages/MentorPPTReview/MentorPPTReview";
 import ProjectProgressDetails from "./pages/ProjectProgressDetails/ProjectProgressDetails";
 import TeacherDashboard from "./pages/TeacherDashboard/TeacherDashboard";
 import TeacherProjectProposal from "./pages/TeacherProjectProposal/TeacherProjectProposal";
@@ -229,6 +230,7 @@ function AppContent() {
             element={<TeacherMentoringProjects />}
           />
 
+          <Route path="ppt-review" element={<MentorPPTReview />} />
           <Route path="srs-review" element={<SRSReview stage="mentor" />} />
 
           <Route
