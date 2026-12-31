@@ -13,6 +13,7 @@ const MENTOR_ITEMS = [
   { label: "My Proposed Projects", path: "/teacher/dashboard/my-proposed-projects" },
   { label: "Mentoring Requests", path: "/teacher/dashboard/mentoring-requests" },
   { label: "Project Mentoring by Me", path: "/teacher/dashboard/my-mentoring-projects" },
+  { label: "PPT Review", path: "/teacher/dashboard/ppt-review" },
   { label: "SRS Review", path: "/teacher/dashboard/srs-review" },
 ];
 
@@ -70,6 +71,7 @@ function Sidebar({ role }) {
       "My Proposed Projects",
       "Mentoring Requests",
       "Project Mentoring by Me",
+      "PPT Review",
       "SRS Review",
     ],
 
@@ -99,6 +101,7 @@ function Sidebar({ role }) {
       "My Proposed Projects": "/teacher/dashboard/my-proposed-projects",
       "Mentoring Requests": "/teacher/dashboard/mentoring-requests",
       "Project Mentoring by Me": "/teacher/dashboard/my-mentoring-projects",
+      "PPT Review": "/teacher/dashboard/ppt-review",
       "SRS Review": "/teacher/dashboard/srs-review",
     },
 
